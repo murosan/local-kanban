@@ -54,7 +54,7 @@ interface TaskModalProps {
 		options?: { silent?: boolean },
 	) => Promise<void>;
 	onRefresh?: () => Promise<void> | void;
-	onDuplicate?: (task: Task) => Promise<Task | null>;
+	onDuplicate?: (task: Task) => void;
 	onDelete?: (id: string) => Promise<void>;
 	onOpenTask?: (task: Task) => void;
 }
@@ -519,6 +519,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 		if (!isOpen) return;
 
 		const handleKeyDown = (e: KeyboardEvent) => {
+			if (document.querySelector("dialog:modal")) return;
 			if (e.key === "Escape") {
 				if (isDraggingCustomFieldRef.current) return;
 				e.preventDefault();
@@ -663,7 +664,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 		try {
 			await flushPendingSave();
 			const latestTitle = latestStateRef.current.title.trim() || task.title;
-			await onDuplicate({ ...task, title: latestTitle });
+			const latestColumnId = latestStateRef.current.columnId;
+			onDuplicate({
+				...task,
+				title: latestTitle,
+				column_id: latestColumnId,
+				parent_id: currentParentId,
+			});
 		} finally {
 			setIsDuplicating(false);
 		}

@@ -747,3 +747,14 @@ html.is-dragging-item * {
 		transition: none;
 	}
 }
+
+dialog:modal {
+	overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+	background-color: rgba(0, 0, 0, 0.6);
+	backdrop-filter: blur(4px);
+	overflow: hidden;
+	overscroll-behavior: contain;
+}

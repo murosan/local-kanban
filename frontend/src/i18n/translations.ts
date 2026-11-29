@@ -309,6 +309,9 @@ export const translations = {
 		"createModal.titlePlaceholder": "カードのタイトルを入力...",
 		"createModal.add": "追加",
 		"createModal.adding": "追加中...",
+		"duplicateModal.title": "カードを複製",
+		"duplicateModal.columnLabel": "複製先カラム",
+		"duplicateModal.titlePlaceholder": "複製するカードのタイトルを入力...",
 
 		// Column
 		"column.dropHere": "ここにカードをドロップ",
@@ -679,6 +682,9 @@ export const translations = {
 		"createModal.titlePlaceholder": "Enter card title...",
 		"createModal.add": "Add Card",
 		"createModal.adding": "Adding...",
+		"duplicateModal.title": "Duplicate Card",
+		"duplicateModal.columnLabel": "Destination Column",
+		"duplicateModal.titlePlaceholder": "Enter title for duplicated card...",
 
 		// Column
 		"column.dropHere": "Drop cards here",
