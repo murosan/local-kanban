@@ -1,4 +1,4 @@
-.PHONY: all build up down fmt lint check test backend-lint frontend-lint frontend-fmt
+.PHONY: all build up down fmt lint check test e2e backend-lint frontend-lint frontend-fmt
 
 all: check
 
@@ -19,3 +19,9 @@ lint:
 check: lint
 	docker compose exec backend go test ./...
 	docker compose exec frontend npm run build
+
+e2e:
+	@docker compose -p localkanban-e2e -f docker-compose.yml -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from e2e; \
+	EXIT_CODE=$$?; \
+	docker compose -p localkanban-e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v; \
+	exit $$EXIT_CODE

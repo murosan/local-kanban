@@ -11,6 +11,7 @@ export default defineConfig({
 	server: {
 		port: 5173,
 		host: true,
+		allowedHosts: ["frontend"],
 		proxy: {
 			"/api": {
 				target: process.env.VITE_API_TARGET || "http://backend:3737",

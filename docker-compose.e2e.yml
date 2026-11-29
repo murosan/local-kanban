@@ -1,0 +1,27 @@
+services:
+  backend:
+    ports: !reset []
+    volumes: !reset
+      - .:/app
+    environment:
+      - TASKS_DIR=/tmp/e2e-tasks
+    restart: "no"
+
+  frontend:
+    ports: !reset []
+    restart: "no"
+
+  e2e:
+    build:
+      context: .
+      dockerfile: Dockerfile.e2e
+    environment:
+      - E2E_BASE_URL=http://frontend:5173
+    volumes:
+      - ./e2e/playwright-report:/e2e/playwright-report
+      - ./e2e/test-results:/e2e/test-results
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
