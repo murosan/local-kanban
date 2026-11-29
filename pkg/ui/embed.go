@@ -9,13 +9,13 @@ import (
 	"strings"
 )
 
-//go:embed all:dist
+//go:embed all:static
 var distFS embed.FS
 
 // Handler returns an http.Handler that serves static files from the embedded dist directory,
 // with fallback to index.html for Single Page Application (SPA) routing.
 func Handler() http.Handler {
-	sub, err := fs.Sub(distFS, "dist")
+	sub, err := fs.Sub(distFS, "static/dist")
 	if err != nil {
 		panic(err)
 	}
@@ -65,7 +65,7 @@ func Handler() http.Handler {
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(
 				[]byte(
-					`<!DOCTYPE html><html><body><h2>LocalKanban Server</h2><p>Frontend assets not embedded yet. Please build frontend into pkg/ui/dist.</p></body></html>`,
+					`<!DOCTYPE html><html><body><h2>LocalKanban Server</h2><p>Frontend assets not embedded yet. Please build frontend into pkg/ui/static/dist.</p></body></html>`,
 				),
 			)
 			return

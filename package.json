@@ -1,0 +1,20 @@
+{
+	"name": "localkanban-workspace",
+	"private": true,
+	"scripts": {
+		"dev": "pnpm --filter localkanban-frontend dev",
+		"build": "pnpm --filter localkanban-frontend build",
+		"test": "pnpm --filter localkanban-frontend test",
+		"e2e": "pnpm --filter localkanban-e2e test",
+		"lint": "biome lint --error-on-warnings .",
+		"lint:fix": "biome lint --write .",
+		"format": "biome format --write .",
+		"format:check": "biome format .",
+		"check": "biome check --error-on-warnings .",
+		"check:fix": "biome check --write ."
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.6"
+	},
+	"packageManager": "pnpm@12.23.0"
+}

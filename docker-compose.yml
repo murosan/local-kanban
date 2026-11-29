@@ -27,8 +27,11 @@ services:
     ports:
       - "5173:5173"
     volumes:
-      - ./frontend:/app
+      - .:/app
       - /app/node_modules
+      - /app/frontend/node_modules
+      - /app/e2e/node_modules
+      - pnpm_store:/pnpm/store
     environment:
       - VITE_API_TARGET=http://backend:3737
     depends_on:
@@ -47,3 +50,6 @@ services:
       retries: 30
       start_period: 5s
     restart: unless-stopped
+
+volumes:
+  pnpm_store:

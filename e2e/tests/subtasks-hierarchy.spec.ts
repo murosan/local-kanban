@@ -39,9 +39,7 @@ test.describe("サブタスク・親子階層機能", () => {
 
 		// 1. モーダルからサブタスク1を追加
 		await page.getByRole("button", { name: "サブタスクを追加" }).click();
-		await page
-			.getByPlaceholder("サブタスクを入力してEnter...")
-			.fill(sub1Title);
+		await page.getByPlaceholder("サブタスクを入力してEnter...").fill(sub1Title);
 		await page.getByRole("button", { name: "追加", exact: true }).click();
 
 		await expect(page.getByText(sub1Title)).toBeVisible();
@@ -88,7 +86,9 @@ test.describe("サブタスク・親子階層機能", () => {
 
 		// リロード後も進捗 1/2 が永続化されている
 		await page.reload();
-		await expect(getCardByTitle(page, parentTitle).getByText("1/2")).toBeVisible();
+		await expect(
+			getCardByTitle(page, parentTitle).getByText("1/2"),
+		).toBeVisible();
 	});
 
 	test("既存カードのサブタスク紐付け・紐付け解除（ボード復帰）・完全削除ができる", async ({
@@ -156,7 +156,9 @@ test.describe("サブタスク・親子階層機能", () => {
 		).toBeVisible();
 
 		// column_id があるためボタン直接クリックで解除される
-		await page.getByRole("button", { name: /親タスクとの紐付けを解除/ }).click();
+		await page
+			.getByRole("button", { name: /親タスクとの紐付けを解除/ })
+			.click();
 		await expect(standaloneSubRow).toBeHidden();
 
 		// モーダルを閉じて、standaloneTitle が In Progress カラムに単独カードとして戻っていることを確認

@@ -65,9 +65,7 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 
 		await fieldNameInput.fill(dropdownPresetName);
 		await fieldTypeSelect.selectOption("dropdown");
-		await page
-			.getByPlaceholder("選択肢（例: 高, 中, 低）")
-			.fill("高, 中, 低");
+		await page.getByPlaceholder("選択肢（例: 高, 中, 低）").fill("高, 中, 低");
 		await page.getByRole("button", { name: "追加", exact: true }).click();
 		await expect(
 			page.locator(`input[value="${dropdownPresetName}"]`),
@@ -104,11 +102,15 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 
 		// プリセットからプルダウンを追加
 		await page.getByRole("button", { name: "フィールドを追加" }).click();
-		await page.getByRole("button", { name: new RegExp(dropdownPresetName) }).click();
+		await page
+			.getByRole("button", { name: new RegExp(dropdownPresetName) })
+			.click();
 
 		// プリセットからチェックリストを追加
 		await page.getByRole("button", { name: "フィールドを追加" }).click();
-		await page.getByRole("button", { name: new RegExp(checklistPresetName) }).click();
+		await page
+			.getByRole("button", { name: new RegExp(checklistPresetName) })
+			.click();
 
 		// プルダウンの値を選択
 		const dropdownFieldRow = page
@@ -175,9 +177,9 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 				)
 				.fill(name);
 			// ポップオーバー内のセレクト
-			const popover = page
-				.locator("div.absolute")
-				.filter({ has: page.getByRole("button", { name: "新規フィールド作成" }) });
+			const popover = page.locator("div.absolute").filter({
+				has: page.getByRole("button", { name: "新規フィールド作成" }),
+			});
 			await popover.locator("select").selectOption(type);
 			if (options) {
 				const optInput = popover.locator('input[type="text"]').nth(1);
@@ -230,9 +232,7 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 			.getByRole("button", { name: "＋ チェック項目を追加" })
 			.click();
 		await expect(checklistRow.getByText("0/2 完了 (0%)")).toBeVisible();
-		await checklistRow
-			.getByRole("checkbox", { name: "ステップA" })
-			.check();
+		await checklistRow.getByRole("checkbox", { name: "ステップA" }).check();
 		await expect(checklistRow.getByText("1/2 完了 (50%)")).toBeVisible();
 		await checklistRow
 			.getByRole("button", { name: '"ステップB" を上へ移動' })

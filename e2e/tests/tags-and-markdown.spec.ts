@@ -171,10 +171,7 @@ test.describe("タグ入力とMarkdownエディタ機能", () => {
 			page.locator("[data-toc-id]").filter({ hasText: "実装メモ" }),
 		).toBeVisible();
 		// 目次項目をクリックしてジャンプできる
-		await page
-			.locator("[data-toc-id]")
-			.filter({ hasText: "実装メモ" })
-			.click();
+		await page.locator("[data-toc-id]").filter({ hasText: "実装メモ" }).click();
 		// 目次を閉じる
 		await page.getByTitle("目次の表示切り替え").click();
 

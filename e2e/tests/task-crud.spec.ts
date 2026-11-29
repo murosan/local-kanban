@@ -34,9 +34,7 @@ test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () 
 			page.getByRole("heading", { name: "新規カード追加", level: 2 }),
 		).toBeVisible();
 
-		await page
-			.getByPlaceholder("カードのタイトルを入力...")
-			.fill(initialTitle);
+		await page.getByPlaceholder("カードのタイトルを入力...").fill(initialTitle);
 		await page.getByRole("button", { name: "追加", exact: true }).click();
 
 		// 作成後に編集モーダルが自動で開く

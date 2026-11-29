@@ -8,5 +8,5 @@ Go や Node.js 関連のコマンド（ビルド、テスト、パッケージ�
 ### コマンド実行例
 
 - **Go テスト**: `docker compose exec backend go test ./...`
-- **Frontend ビルド**: `docker compose exec frontend npm run build`
-- **パッケージインストール**: `docker compose exec frontend npm install <package>`
+- **Frontend ビルド**: `docker compose exec frontend pnpm run build`
+- **パッケージインストール**: `docker compose exec frontend pnpm --filter localkanban-frontend add <package>`

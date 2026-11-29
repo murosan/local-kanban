@@ -1,0 +1,7 @@
+packages:
+  - frontend
+  - e2e
+
+minimumReleaseAge: 14400
+savePrefix: ""
+onlyBuiltDependencies: []
