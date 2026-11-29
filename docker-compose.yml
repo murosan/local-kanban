@@ -12,6 +12,12 @@ services:
       - PORT=3737
       - HOST=0.0.0.0
       - TASKS_DIR=/app/tasks
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3737/api/config"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
     restart: unless-stopped
 
   frontend:
@@ -26,5 +32,18 @@ services:
     environment:
       - VITE_API_TARGET=http://backend:3737
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5173/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
     restart: unless-stopped
