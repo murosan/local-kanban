@@ -37,28 +37,22 @@ jobs:
     name: Frontend (React)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+      - name: Setup pnpm and Node.js
+        uses: pnpm/setup@v3
         with:
-          node-version: 24
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
+          runtime: node@24
+          cache: true
+          require-lockfile: true
 
       - name: Run Biome check
-        run: npm run check
+        run: pnpm run check
 
       - name: Build frontend
-        run: npm run build
+        run: pnpm run build
 
   e2e:
     name: E2E (Playwright)
@@ -73,37 +67,28 @@ jobs:
         with:
           go-version-file: 'go.mod'
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+      - name: Setup pnpm and Node.js
+        uses: pnpm/setup@v3
         with:
-          node-version: 24
-          cache: 'npm'
-          cache-dependency-path: |
-            frontend/package-lock.json
-            e2e/package-lock.json
+          runtime: node@24
+          cache: true
+          require-lockfile: true
 
       - name: Build frontend (embedded UI)
-        working-directory: frontend
-        run: |
-          npm ci
-          npm run build
+        run: pnpm run build
 
       - name: Build Go binary
         run: go build -v -o localkanban ./cmd/localkanban
 
-      - name: Install E2E dependencies & Chromium
-        working-directory: e2e
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium
+        run: pnpm --filter localkanban-e2e exec playwright install --with-deps chromium
 
       - name: Run Playwright E2E tests
-        working-directory: e2e
         env:
           E2E_BASE_URL: http://127.0.0.1:3737
         run: |
           E2E_TASKS_DIR=$(mktemp -d)
-          ../localkanban start --host 127.0.0.1 --port 3737 --tasks-dir "$E2E_TASKS_DIR" &
+          ./localkanban start --host 127.0.0.1 --port 3737 --tasks-dir "$E2E_TASKS_DIR" &
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null || true; rm -rf "$E2E_TASKS_DIR"' EXIT
 
@@ -114,7 +99,7 @@ jobs:
             sleep 1
           done
 
-          npm test
+          pnpm run e2e
 
       - name: Upload Playwright report on failure
         if: failure()

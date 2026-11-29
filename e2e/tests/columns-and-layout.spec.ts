@@ -4,7 +4,6 @@ import {
 	cleanupTasks,
 	createTaskViaApi,
 	getBoardConfig,
-	getCardByTitle,
 	getColumnByName,
 	saveBoardConfig,
 } from "./helpers";
@@ -54,7 +53,9 @@ test.describe("カラム管理・表示設定・スタック・アーカイブ",
 			.click();
 		await expect(todoCol.getByText(cardTitle)).toBeVisible();
 		await expect(todoCol.getByText(cardTag)).toBeHidden();
-		await expect(page.locator(".action-menu-popover:popover-open")).toBeHidden();
+		await expect(
+			page.locator(".action-menu-popover:popover-open"),
+		).toBeHidden();
 
 		// リロード後も詳細非表示が維持される
 		await page.reload();
@@ -71,7 +72,9 @@ test.describe("カラム管理・表示設定・スタック・アーカイブ",
 			.filter({ hasText: "カードの詳細を表示" })
 			.click();
 		await expect(todoColReloaded.getByText(cardTag)).toBeVisible();
-		await expect(page.locator(".action-menu-popover:popover-open")).toBeHidden();
+		await expect(
+			page.locator(".action-menu-popover:popover-open"),
+		).toBeHidden();
 
 		// 2. 「カード一覧を表示」をOFFにするとカード一覧が折り畳まれ、非表示バッジが出る
 		await todoColReloaded

@@ -10,15 +10,15 @@ down:
 
 fmt:
 	docker compose exec backend golangci-lint run --fix
-	docker compose exec frontend npm run check:fix
+	docker compose exec frontend pnpm run check:fix
 
 lint:
 	docker compose exec backend golangci-lint run
-	docker compose exec frontend npm run check
+	docker compose exec frontend pnpm run check
 
 check: lint
 	docker compose exec backend go test ./...
-	docker compose exec frontend npm run build
+	docker compose exec frontend pnpm run build
 
 e2e:
 	@docker compose -p localkanban-e2e -f docker-compose.yml -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from e2e; \

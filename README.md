@@ -49,11 +49,11 @@ docker compose exec backend golangci-lint run --fix   # フォーマット＆自
 docker compose exec backend golangci-lint run         # リンターチェック
 docker compose exec backend go test ./...             # テスト実行
 
-# フロントエンド
-docker compose exec frontend npm run check:fix        # フォーマット＆自動修正
-docker compose exec frontend npm run check            # リンター＆フォーマットチェック
-docker compose exec frontend npm run test             # テスト実行
-docker compose exec frontend npm run build            # ビルド
+# フロントエンド / E2E (pnpm workspace)
+docker compose exec frontend pnpm run check:fix       # フォーマット＆自動修正
+docker compose exec frontend pnpm run check           # リンター＆フォーマットチェック
+docker compose exec frontend pnpm run test            # テスト実行
+docker compose exec frontend pnpm run build           # ビルド
 ```
 
 ---

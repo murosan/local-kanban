@@ -2,13 +2,19 @@
 # Stage 1: Build Frontend React SPA
 # ==========================================
 FROM node:24-alpine AS frontend-builder
-WORKDIR /app/frontend
+WORKDIR /app
 
-COPY frontend/package.json frontend/package-lock.json* ./
-RUN npm ci || npm install
+COPY --from=ghcr.io/pnpm/pnpm:12.23.0-alpine@sha256:f0acb1f42d79e8221951554858d4474f3a48f4e287f612ad8bfd4ed874b4ab12 /opt/pnpm /opt/pnpm
+ENV PATH="/opt/pnpm:$PATH"
+ENV pnpm_config_store_dir="/pnpm/store"
 
-COPY frontend/ ./
-RUN npm run build
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY frontend/package.json ./frontend/
+COPY e2e/package.json ./e2e/
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --filter localkanban-frontend...
+
+COPY frontend/ ./frontend/
+RUN pnpm --filter localkanban-frontend build
 
 # ==========================================
 # Stage 2: Build Go Backend with embedded UI
