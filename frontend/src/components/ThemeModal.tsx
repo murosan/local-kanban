@@ -4,6 +4,31 @@ import { useEffect, useState } from "react";
 import { PRESET_THEMES } from "../constants/themePresets";
 import { useI18n } from "../i18n/useI18n";
 import type { ThemeConfig } from "../types/task";
+import { DEFAULT_CUSTOM_THEME_COLORS } from "../utils/customTheme";
+
+function resolveInitialColors(currentTheme?: ThemeConfig) {
+	const matchedPreset = PRESET_THEMES.find(
+		(preset) => preset.id === currentTheme?.name,
+	);
+	return {
+		primaryBg:
+			currentTheme?.primaryBg ||
+			matchedPreset?.primaryBg ||
+			DEFAULT_CUSTOM_THEME_COLORS.primaryBg,
+		cardBg:
+			currentTheme?.cardBg ||
+			matchedPreset?.cardBg ||
+			DEFAULT_CUSTOM_THEME_COLORS.cardBg,
+		accentColor:
+			currentTheme?.accentColor ||
+			matchedPreset?.accentColor ||
+			DEFAULT_CUSTOM_THEME_COLORS.accentColor,
+		textColor:
+			currentTheme?.textColor ||
+			matchedPreset?.textColor ||
+			DEFAULT_CUSTOM_THEME_COLORS.textColor,
+	};
+}
 
 interface ThemeModalProps {
 	isOpen: boolean;
@@ -19,20 +44,21 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
 	onSelectTheme,
 }) => {
 	const { t } = useI18n();
+	const initialColors = resolveInitialColors(currentTheme);
 	const [selectedPreset, setSelectedPreset] = useState<string>(
 		() => currentTheme?.name || "dark",
 	);
 	const [customPrimaryBg, setCustomPrimaryBg] = useState<string>(
-		() => currentTheme?.primaryBg || "#0b0f19",
+		() => initialColors.primaryBg,
 	);
 	const [customCardBg, setCustomCardBg] = useState<string>(
-		() => currentTheme?.cardBg || "#1f293d",
+		() => initialColors.cardBg,
 	);
 	const [customAccent, setCustomAccent] = useState<string>(
-		() => currentTheme?.accentColor || "#3b82f6",
+		() => initialColors.accentColor,
 	);
 	const [customText, setCustomText] = useState<string>(
-		() => currentTheme?.textColor || "#f8fafc",
+		() => initialColors.textColor,
 	);
 	const [isMaximized, setIsMaximized] = useState(false);
 
@@ -56,6 +82,10 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
 
 	const handleApplyPreset = (preset: (typeof PRESET_THEMES)[0]) => {
 		setSelectedPreset(preset.id);
+		setCustomPrimaryBg(preset.primaryBg);
+		setCustomCardBg(preset.cardBg);
+		setCustomAccent(preset.accentColor);
+		setCustomText(preset.textColor);
 		const themeConfig: ThemeConfig = {
 			name: preset.id,
 			primaryBg: preset.primaryBg,

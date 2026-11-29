@@ -49,6 +49,7 @@ import {
 	getDefaultActiveColumnId,
 	updateColumnSettings,
 } from "./utils/columnSettings";
+import { applyThemeToDocumentRoot } from "./utils/customTheme";
 import { buildDuplicateTitle } from "./utils/duplicateTitle";
 
 export const App: React.FC = () => {
@@ -85,29 +86,7 @@ export const App: React.FC = () => {
 	}, []);
 
 	const applyTheme = useCallback((theme?: ThemeConfig) => {
-		const root = document.documentElement;
-		if (!theme || theme.name === "dark") {
-			root.removeAttribute("data-theme");
-			root.style.removeProperty("--bg-primary");
-			root.style.removeProperty("--bg-card");
-			root.style.removeProperty("--accent-color");
-			root.style.removeProperty("--text-primary");
-		} else if (theme.name === "custom") {
-			root.setAttribute("data-theme", "custom");
-			if (theme.primaryBg)
-				root.style.setProperty("--bg-primary", theme.primaryBg);
-			if (theme.cardBg) root.style.setProperty("--bg-card", theme.cardBg);
-			if (theme.accentColor)
-				root.style.setProperty("--accent-color", theme.accentColor);
-			if (theme.textColor)
-				root.style.setProperty("--text-primary", theme.textColor);
-		} else {
-			root.setAttribute("data-theme", theme.name);
-			root.style.removeProperty("--bg-primary");
-			root.style.removeProperty("--bg-card");
-			root.style.removeProperty("--accent-color");
-			root.style.removeProperty("--text-primary");
-		}
+		applyThemeToDocumentRoot(document.documentElement, theme);
 	}, []);
 
 	const loadData = useCallback(async () => {
