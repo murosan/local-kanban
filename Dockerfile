@@ -31,7 +31,7 @@ COPY go.mod go.sum* ./
 RUN go mod download
 
 COPY . .
-COPY --from=frontend-builder /app/pkg/ui/dist ./pkg/ui/dist
+COPY --from=frontend-builder /app/pkg/ui/static/dist ./pkg/ui/static/dist
 
 RUN CGO_ENABLED=0 GOOS=${GOOS} GOARCH=${GOARCH} go build -ldflags="-s -w" -o /app/localkanban ./cmd/localkanban
 
