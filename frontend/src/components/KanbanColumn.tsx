@@ -64,7 +64,7 @@ interface KanbanColumnProps {
 		fieldId: string,
 		itemId: string,
 	) => Promise<void> | void;
-	onDuplicateTask?: (task: Task) => Promise<Task | null>;
+	onDuplicateTask?: (task: Task) => void;
 	onAddCard?: (columnId: string) => void;
 	onUpdateColumnSettings?: (
 		columnId: string,

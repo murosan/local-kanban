@@ -341,9 +341,9 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 }
 
 type DuplicateTaskPayload struct {
-	Title           string `json:"title,omitempty"`
-	ColumnID        string `json:"column_id,omitempty"`
-	IncludeSubtasks *bool  `json:"include_subtasks,omitempty"`
+	Title           string  `json:"title,omitempty"`
+	ColumnID        *string `json:"column_id,omitempty"`
+	IncludeSubtasks *bool   `json:"include_subtasks,omitempty"`
 }
 
 func (s *Server) handleDuplicateTask(w http.ResponseWriter, r *http.Request) {
@@ -372,9 +372,12 @@ func (s *Server) handleDuplicateTask(w http.ResponseWriter, r *http.Request) {
 		newTitle = original.Title + " (Copy)"
 	}
 
-	targetColumnID := strings.TrimSpace(payload.ColumnID)
-	if targetColumnID == "" {
-		targetColumnID = original.ColumnID
+	targetColumnID := original.ColumnID
+	if payload.ColumnID != nil {
+		trimmed := strings.TrimSpace(*payload.ColumnID)
+		if trimmed != "" || original.ParentID != "" {
+			targetColumnID = trimmed
+		}
 	}
 
 	includeSubtasks := true

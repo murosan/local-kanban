@@ -33,7 +33,7 @@ interface TaskCardProps {
 		fieldId: string,
 		itemId: string,
 	) => Promise<void> | void;
-	onDuplicate?: (task: Task) => Promise<Task | null>;
+	onDuplicate?: (task: Task) => void;
 	isOverlay?: boolean;
 }
 
@@ -51,7 +51,6 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 	const { language, t } = useI18n();
 	const cardInstanceId = useId();
 	const [isSubtasksExpanded, setIsSubtasksExpanded] = useState(false);
-	const [isDuplicating, setIsDuplicating] = useState(false);
 	const [newSubtaskTitle, setNewSubtaskTitle] = useState("");
 	const [expandedChecklists, setExpandedChecklists] = useState<
 		Record<string, boolean>
@@ -596,21 +595,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 						{onDuplicate && !isOverlay ? (
 							<button
 								type="button"
-								disabled={isDuplicating}
 								onPointerDown={(e) => e.stopPropagation()}
-								onClick={async (e) => {
+								onClick={(e) => {
 									e.stopPropagation();
-									if (isDuplicating) return;
-									setIsDuplicating(true);
-									try {
-										await onDuplicate(task);
-									} finally {
-										setIsDuplicating(false);
-									}
+									onDuplicate(task);
 								}}
 								aria-label={t("taskCard.duplicate")}
 								title={t("taskCard.duplicate")}
-								className="inline-flex items-center space-x-1 px-1.5 py-0.5 -ml-1.5 rounded-md text-[11px] font-medium text-[var(--text-muted)] hover:text-blue-500 hover:bg-[var(--bg-input)] focus-visible:outline-2 focus-visible:outline-blue-500 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 transition-all cursor-pointer disabled:opacity-50"
+								className="inline-flex items-center space-x-1 px-1.5 py-0.5 -ml-1.5 rounded-md text-[11px] font-medium text-[var(--text-muted)] hover:text-blue-500 hover:bg-[var(--bg-input)] focus-visible:outline-2 focus-visible:outline-blue-500 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 transition-all cursor-pointer"
 							>
 								<CopyPlus className="w-3.5 h-3.5" aria-hidden="true" />
 								<span>{t("taskModal.duplicate")}</span>

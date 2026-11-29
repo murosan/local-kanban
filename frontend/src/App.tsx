@@ -2,6 +2,7 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ColumnManagerModal } from "./components/ColumnManagerModal";
 import { CreateTaskModal } from "./components/CreateTaskModal";
+import { DuplicateTaskModal } from "./components/DuplicateTaskModal";
 import { Header } from "./components/Header";
 import { KanbanBoard } from "./components/KanbanBoard";
 import { TaskModal } from "./components/TaskModal";
@@ -50,7 +51,6 @@ import {
 	updateColumnSettings,
 } from "./utils/columnSettings";
 import { applyThemeToDocumentRoot } from "./utils/customTheme";
-import { buildDuplicateTitle } from "./utils/duplicateTitle";
 
 export const App: React.FC = () => {
 	const { language, t } = useI18n();
@@ -68,6 +68,10 @@ export const App: React.FC = () => {
 	const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
 	const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
 	const [isColumnModalOpen, setIsColumnModalOpen] = useState(false);
+	const [duplicateTarget, setDuplicateTarget] = useState<{
+		task: Task;
+		openAfterDuplicate: boolean;
+	} | null>(null);
 
 	const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 	const [initialColumnId, setInitialColumnId] = useState<string>("");
@@ -332,32 +336,42 @@ export const App: React.FC = () => {
 		}
 	};
 
-	const handleDuplicateTask = async (
+	const handleOpenDuplicateModal = (
 		task: Task,
 		options?: { openAfterDuplicate?: boolean },
-	): Promise<Task | null> => {
+	) => {
+		setDuplicateTarget({
+			task,
+			openAfterDuplicate: Boolean(options?.openAfterDuplicate),
+		});
+	};
+
+	const handleDuplicateTask = async (
+		task: Task,
+		payload: { title: string; column_id: string },
+	): Promise<boolean> => {
+		const shouldOpenAfterDuplicate = Boolean(
+			duplicateTarget?.openAfterDuplicate,
+		);
 		try {
-			const duplicatedTitle = buildDuplicateTitle(
-				task.title,
-				t("taskModal.duplicateSuffix"),
-			);
 			const duplicated = await duplicateTask(task.id, {
-				title: duplicatedTitle,
+				title: payload.title,
+				column_id: payload.column_id,
 			});
 			addToast(t("common.duplicated") || "Card duplicated", "success");
 			await loadData();
-			if (options?.openAfterDuplicate) {
+			if (shouldOpenAfterDuplicate) {
 				setSelectedTask(duplicated);
 				setIsTaskModalOpen(true);
 			}
-			return duplicated;
+			return true;
 		} catch (err) {
 			console.error("Error duplicating task:", err);
 			addToast(
 				t("common.duplicateFailed") || "Failed to duplicate card",
 				"error",
 			);
-			return null;
+			return false;
 		}
 	};
 
@@ -689,7 +703,7 @@ export const App: React.FC = () => {
 					onSubtaskToggle={handleSubtaskToggle}
 					onAddSubtask={handleAddSubtask}
 					onChecklistItemToggle={handleChecklistItemToggle}
-					onDuplicateTask={(task) => handleDuplicateTask(task)}
+					onDuplicateTask={(task) => handleOpenDuplicateModal(task)}
 					onAddCard={(columnId) => handleOpenNewCardModal(columnId)}
 					onUpdateColumnSettings={handleUpdateColumnSettings}
 					onMoveLane={handleMoveLane}
@@ -727,10 +741,21 @@ export const App: React.FC = () => {
 					onSave={handleSaveTask}
 					onRefresh={loadData}
 					onDuplicate={(task) =>
-						handleDuplicateTask(task, { openAfterDuplicate: true })
+						handleOpenDuplicateModal(task, { openAfterDuplicate: true })
 					}
 					onDelete={handleDeleteTask}
 					onOpenTask={(task) => setSelectedTask(task)}
+				/>
+			)}
+
+			{/* Duplicate Card Modal */}
+			{duplicateTarget && (
+				<DuplicateTaskModal
+					isOpen={true}
+					task={duplicateTarget.task}
+					columns={config.columns}
+					onClose={() => setDuplicateTarget(null)}
+					onDuplicate={handleDuplicateTask}
 				/>
 			)}
 

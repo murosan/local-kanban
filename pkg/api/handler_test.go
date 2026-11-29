@@ -1854,6 +1854,51 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 	if task2.Rank >= dup2.Rank {
 		t.Errorf("expected dup2 rank (%q) > task2 rank (%q)", dup2.Rank, task2.Rank)
 	}
+
+	// 3. Duplicate with custom title and target column places card at the end of target column
+	existingDoing := &model.Task{
+		Title:    "Existing Doing Card",
+		ColumnID: "col-doing",
+		Rank:     "0|i0000i",
+	}
+	if err := store.SaveTask(existingDoing); err != nil {
+		t.Fatalf("failed to save existingDoing: %v", err)
+	}
+
+	bodyCrossCol := bytes.NewBufferString(
+		`{"title":"Moved Copy","column_id":"col-doing"}`,
+	)
+	reqCrossCol := httptest.NewRequest(
+		"POST",
+		"/api/tasks/"+task1.ID+"/duplicate",
+		bodyCrossCol,
+	)
+	wCrossCol := httptest.NewRecorder()
+	mux.ServeHTTP(wCrossCol, reqCrossCol)
+	if wCrossCol.Code != http.StatusCreated {
+		t.Fatalf(
+			"expected 201 Created for cross-column duplicate, got %d: %s",
+			wCrossCol.Code,
+			wCrossCol.Body.String(),
+		)
+	}
+	var dupCrossCol model.Task
+	if err := json.NewDecoder(wCrossCol.Body).Decode(&dupCrossCol); err != nil {
+		t.Fatalf("failed to decode dupCrossCol: %v", err)
+	}
+	if dupCrossCol.Title != "Moved Copy" {
+		t.Errorf("expected title 'Moved Copy', got %q", dupCrossCol.Title)
+	}
+	if dupCrossCol.ColumnID != "col-doing" {
+		t.Errorf("expected column 'col-doing', got %q", dupCrossCol.ColumnID)
+	}
+	if existingDoing.Rank >= dupCrossCol.Rank {
+		t.Errorf(
+			"expected dupCrossCol rank (%q) > existingDoing rank (%q)",
+			dupCrossCol.Rank,
+			existingDoing.Rank,
+		)
+	}
 }
 
 func TestDuplicateTaskWithSubtasksAndIsolation(t *testing.T) {
