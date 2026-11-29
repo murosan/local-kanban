@@ -15,10 +15,10 @@
 		"@dnd-kit/utilities": "3.2.2",
 		"@types/prismjs": "1.26.6",
 		"@types/react-syntax-highlighter": "15.5.13",
-		"@uiw/react-md-editor": "4.2.3",
+		"@uiw/react-md-editor": "4.2.4",
 		"clsx": "2.1.1",
-		"lucide-react": "1.72.0",
-		"marked": "18.2.0",
+		"lucide-react": "1.76.0",
+		"marked": "18.2.1",
 		"prismjs": "1.30.0",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
@@ -33,10 +33,10 @@
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react": "6.3.0",
 		"autoprefixer": "10.6.2",
-		"postcss": "8.5.32",
+		"postcss": "8.5.33",
 		"tailwindcss": "4.3.5",
 		"typescript": "7.0.2",
 		"vite": "8.3.8",
-		"vitest": "5.1.0"
+		"vitest": "5.1.1"
 	}
 }
