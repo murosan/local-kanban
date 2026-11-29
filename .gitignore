@@ -59,3 +59,5 @@ scratch/
 # Local Kanban Task Markdown Files
 tasks/*
 !tasks/.gitkeep
+tasks.prod/*
+!tasks.prod/.gitkeep

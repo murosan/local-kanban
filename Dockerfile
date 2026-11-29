@@ -47,4 +47,4 @@ ENV TASKS_DIR=/app/tasks
 
 VOLUME ["/app/tasks"]
 
-CMD ["/app/localkanban"]
+CMD ["/app/localkanban", "start"]
