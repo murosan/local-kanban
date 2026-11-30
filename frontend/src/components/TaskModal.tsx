@@ -740,36 +740,36 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 					className="h-full flex flex-col overflow-hidden"
 				>
 					{/* Header */}
-					<div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-color)]">
-						<div className="flex items-center space-x-2.5">
-							<FileText className="w-5 h-5 text-blue-500" />
-							<h2 className="text-lg font-bold text-[var(--text-primary)]">
+					<div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-4 border-b border-[var(--border-color)]">
+						<div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+							<FileText className="w-5 h-5 text-blue-500 shrink-0" />
+							<h2 className="text-lg font-bold text-[var(--text-primary)] whitespace-nowrap shrink-0">
 								{task ? t("taskModal.editTitle") : t("taskModal.createTitle")}
 							</h2>
 							{task && (
 								<button
 									type="button"
 									onClick={handleCopyTaskId}
-									className="flex items-center space-x-1 text-xs font-mono text-[var(--text-muted)] hover:text-blue-400 bg-[var(--bg-input)] hover:bg-[var(--bg-card)] px-2 py-0.5 rounded-lg border border-[var(--border-color)] transition-all cursor-pointer group/id"
+									className="flex items-center space-x-1 min-w-0 max-w-[120px] sm:max-w-[180px] md:max-w-none text-xs font-mono text-[var(--text-muted)] hover:text-blue-400 bg-[var(--bg-input)] hover:bg-[var(--bg-card)] px-2 py-0.5 rounded-lg border border-[var(--border-color)] transition-all cursor-pointer group/id"
 									title={t("taskModal.copyId")}
 								>
 									{isIdCopied ? (
 										<>
-											<Check className="w-3 h-3 text-emerald-400" />
-											<span className="text-emerald-400 font-sans font-medium text-[11px]">
+											<Check className="w-3 h-3 text-emerald-400 shrink-0" />
+											<span className="text-emerald-400 font-sans font-medium text-[11px] truncate">
 												{t("taskModal.copied")}
 											</span>
 										</>
 									) : (
 										<>
-											<Copy className="w-3 h-3 group-hover/id:scale-110 transition-transform" />
-											<span className="text-[11px]">{task.id}</span>
+											<Copy className="w-3 h-3 shrink-0 group-hover/id:scale-110 transition-transform" />
+											<span className="text-[11px] truncate">{task.id}</span>
 										</>
 									)}
 								</button>
 							)}
 						</div>
-						<div className="flex items-center space-x-2">
+						<div className="flex items-center space-x-2 shrink-0">
 							{task ? (
 								<button
 									type="button"
