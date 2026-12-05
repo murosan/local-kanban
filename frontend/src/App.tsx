@@ -19,6 +19,7 @@ import {
 	duplicateTask,
 	fetchBoardConfig,
 	fetchTags,
+	fetchTaskById,
 	fetchTasks,
 	rebuildCache,
 	saveBoardConfig,
@@ -45,6 +46,12 @@ import {
 	syncColumnOrderFromLanes,
 	unstackColumn,
 } from "./utils/boardLayout";
+import {
+	formatDocumentTitle,
+	navigateToBoard,
+	navigateToCard,
+	parseCardIdFromPathname,
+} from "./utils/cardRoute";
 import { normalizeChecklistItems } from "./utils/checklistField";
 import {
 	getDefaultActiveColumnId,
@@ -76,6 +83,9 @@ export const App: React.FC = () => {
 	const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 	const [initialColumnId, setInitialColumnId] = useState<string>("");
 	const loadRequestIdRef = useRef(0);
+	const cardResolveRequestIdRef = useRef(0);
+	const hasResolvedInitialRouteRef = useRef(false);
+	const tasksRef = useRef<Task[]>([]);
 	const configRef = useRef<BoardConfig | null>(null);
 	const lastCommittedConfigRef = useRef<BoardConfig | null>(null);
 	const configSaveVersionRef = useRef(0);
@@ -108,8 +118,10 @@ export const App: React.FC = () => {
 			configSaveVersionRef.current++;
 			configRef.current = cfg;
 			lastCommittedConfigRef.current = cfg;
+			const nextTasks = taskList || [];
+			tasksRef.current = nextTasks;
 			setConfig(cfg);
-			setTasks(taskList || []);
+			setTasks(nextTasks);
 			setAvailableTags(tagList || []);
 
 			if (cfg.theme?.name) {
@@ -165,6 +177,95 @@ export const App: React.FC = () => {
 		};
 	}, [loadData]);
 
+	const openCard = useCallback(
+		(task: Task, options?: { syncUrl?: boolean; replace?: boolean }) => {
+			cardResolveRequestIdRef.current++;
+			setSelectedTask(task);
+			setIsTaskModalOpen(true);
+			if (options?.syncUrl !== false) {
+				navigateToCard(task.id, { replace: options?.replace });
+			}
+		},
+		[],
+	);
+
+	const closeCardModal = useCallback(
+		(options?: { syncUrl?: boolean; replace?: boolean }) => {
+			cardResolveRequestIdRef.current++;
+			setIsTaskModalOpen(false);
+			setSelectedTask(null);
+			if (options?.syncUrl !== false) {
+				navigateToBoard({ replace: options?.replace });
+			}
+		},
+		[],
+	);
+
+	const openCardByIdFromUrl = useCallback(
+		async (cardId: string) => {
+			const requestId = ++cardResolveRequestIdRef.current;
+			const cached = tasksRef.current.find((item) => item.id === cardId);
+			if (cached) {
+				setSelectedTask(cached);
+				setIsTaskModalOpen(true);
+				return;
+			}
+			try {
+				const fetched = await fetchTaskById(cardId);
+				if (requestId !== cardResolveRequestIdRef.current) {
+					return;
+				}
+				setSelectedTask(fetched);
+				setIsTaskModalOpen(true);
+			} catch (err) {
+				if (requestId !== cardResolveRequestIdRef.current) {
+					return;
+				}
+				console.error("Failed to open card from URL:", err);
+				setIsTaskModalOpen(false);
+				setSelectedTask(null);
+				navigateToBoard({ replace: true });
+				addToast(t("common.cardNotFound"), "error");
+			}
+		},
+		[addToast, t],
+	);
+
+	// Resolve card ID from initial URL once board config/tasks are loaded
+	useEffect(() => {
+		if (!config || hasResolvedInitialRouteRef.current) {
+			return;
+		}
+		hasResolvedInitialRouteRef.current = true;
+		const initialCardId = parseCardIdFromPathname(window.location.pathname);
+		if (initialCardId) {
+			void openCardByIdFromUrl(initialCardId);
+		}
+	}, [config, openCardByIdFromUrl]);
+
+	// Sync modal state with browser back/forward navigation
+	useEffect(() => {
+		const handlePopState = () => {
+			const cardId = parseCardIdFromPathname(window.location.pathname);
+			if (cardId) {
+				void openCardByIdFromUrl(cardId);
+			} else {
+				closeCardModal({ syncUrl: false });
+			}
+		};
+		window.addEventListener("popstate", handlePopState);
+		return () => {
+			window.removeEventListener("popstate", handlePopState);
+		};
+	}, [openCardByIdFromUrl, closeCardModal]);
+
+	// Keep document title synchronized with the currently open card
+	useEffect(() => {
+		document.title = formatDocumentTitle(
+			isTaskModalOpen ? selectedTask?.title : null,
+		);
+	}, [isTaskModalOpen, selectedTask?.title]);
+
 	const handleRebuildDb = async () => {
 		setIsRebuilding(true);
 		try {
@@ -198,8 +299,7 @@ export const App: React.FC = () => {
 			addToast(t("common.created"), "success");
 			await loadData();
 			setIsCreateModalOpen(false);
-			setSelectedTask(createdTask);
-			setIsTaskModalOpen(true);
+			openCard(createdTask);
 		} catch (err) {
 			console.error("Error creating task:", err);
 			addToast(t("common.createFailed"), "error");
@@ -208,8 +308,7 @@ export const App: React.FC = () => {
 	};
 
 	const handleCardClick = (task: Task) => {
-		setSelectedTask(task);
-		setIsTaskModalOpen(true);
+		openCard(task);
 	};
 
 	const handleSaveTask = async (
@@ -219,7 +318,10 @@ export const App: React.FC = () => {
 		const defaultColumnId = getDefaultActiveColumnId(config?.columns ?? []);
 		try {
 			if (taskData.id) {
-				await updateTask(taskData.id, taskData);
+				const updatedTask = await updateTask(taskData.id, taskData);
+				setSelectedTask((prev) =>
+					prev && prev.id === updatedTask.id ? updatedTask : prev,
+				);
 				if (!options?.silent) {
 					addToast(t("common.saved"), "success");
 				}
@@ -361,8 +463,7 @@ export const App: React.FC = () => {
 			addToast(t("common.duplicated") || "Card duplicated", "success");
 			await loadData();
 			if (shouldOpenAfterDuplicate) {
-				setSelectedTask(duplicated);
-				setIsTaskModalOpen(true);
+				openCard(duplicated);
 			}
 			return true;
 		} catch (err) {
@@ -737,14 +838,14 @@ export const App: React.FC = () => {
 					customFields={config.custom_fields}
 					availableTags={availableTags}
 					allTasks={tasks}
-					onClose={() => setIsTaskModalOpen(false)}
+					onClose={() => closeCardModal()}
 					onSave={handleSaveTask}
 					onRefresh={loadData}
 					onDuplicate={(task) =>
 						handleOpenDuplicateModal(task, { openAfterDuplicate: true })
 					}
 					onDelete={handleDeleteTask}
-					onOpenTask={(task) => setSelectedTask(task)}
+					onOpenTask={(task) => openCard(task)}
 				/>
 			)}
 
