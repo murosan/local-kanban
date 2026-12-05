@@ -5,6 +5,7 @@ services:
       - .:/app
     environment:
       - CARDS_DIR=/tmp/e2e-cards
+      - CORS_ALLOWED_ORIGINS=http://frontend:5173,http://localhost:5173
     restart: "no"
 
   frontend:

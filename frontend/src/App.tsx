@@ -837,7 +837,6 @@ export const App: React.FC = () => {
 					initialColumnId={initialColumnId}
 					customFields={config.custom_fields}
 					availableTags={availableTags}
-					allCards={cards}
 					onClose={() => closeCardModal()}
 					onSave={handleSaveCard}
 					onRefresh={loadData}

@@ -173,6 +173,26 @@ func ExtractCustomFieldsSearchText(fields []CustomFieldValue) string {
 	return strings.Join(parts, "\n")
 }
 
+// MatchesCardQuery reports whether a card matches a lowercased substring query
+// across title, content, summary, tags, and enabled custom fields.
+func MatchesCardQuery(card *Card, lowerQuery string) bool {
+	if card == nil || lowerQuery == "" {
+		return false
+	}
+	if strings.Contains(strings.ToLower(card.Title), lowerQuery) ||
+		strings.Contains(strings.ToLower(card.Content), lowerQuery) ||
+		strings.Contains(strings.ToLower(card.Summary), lowerQuery) {
+		return true
+	}
+	for _, tag := range card.Tags {
+		if strings.Contains(strings.ToLower(tag), lowerQuery) {
+			return true
+		}
+	}
+	cfText := ExtractCustomFieldsSearchText(card.CustomFields)
+	return strings.Contains(strings.ToLower(cfText), lowerQuery)
+}
+
 func isCheckedBool(v any) bool {
 	switch val := v.(type) {
 	case bool:
@@ -326,7 +346,9 @@ type Card struct {
 	// Subcards references defined on parent card (SSOT)
 	Subcards []SubcardRef `json:"subcards,omitempty" yaml:"subcards,omitempty"`
 
-	// Subcard computed / populated fields for API responses
+	// Subcard computed / populated fields for API responses.
+	// SubcardDetails holds []*Card at runtime; typed as any to avoid recursive type cycles
+	// during MCP JSON schema generation.
 	SubcardsCount          int  `json:"subcards_count,omitempty"           yaml:"-"`
 	SubcardsCompletedCount int  `json:"subcards_completed_count,omitempty" yaml:"-"`
 	SubcardDetails         any  `json:"subcard_details,omitempty"          yaml:"-"`

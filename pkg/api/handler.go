@@ -120,11 +120,11 @@ func (s *Server) handleGetCards(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	markMatchedCard := func(matchedRootIDs map[string]bool, cardID string) {
+	markMatchedCard := func(matchedRootIDs map[string]bool, cardID string, parentID string) {
 		if childIDs[cardID] {
-			for _, parentID := range parentsByChildID[cardID] {
-				if _, exists := cardByID[parentID]; exists {
-					matchedRootIDs[parentID] = true
+			for _, pid := range parentsByChildID[cardID] {
+				if _, exists := cardByID[pid]; exists {
+					matchedRootIDs[pid] = true
 				}
 			}
 			return
@@ -134,9 +134,14 @@ func (s *Server) handleGetCards(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Handle subcards with empty/hidden column_id not present in visible cards
-		if sub, err := s.store.GetCardByID(cardID); err == nil && sub != nil && sub.ParentID != "" {
-			if _, exists := cardByID[sub.ParentID]; exists {
-				matchedRootIDs[sub.ParentID] = true
+		if parentID == "" {
+			if sub, err := s.store.GetCardByID(cardID); err == nil && sub != nil {
+				parentID = sub.ParentID
+			}
+		}
+		if parentID != "" {
+			if _, exists := cardByID[parentID]; exists {
+				matchedRootIDs[parentID] = true
 			}
 		}
 	}
@@ -146,40 +151,33 @@ func (s *Server) handleGetCards(w http.ResponseWriter, r *http.Request) {
 	if query != "" {
 		matchedRootIDs = make(map[string]bool)
 		usedSearchEngine := false
-		if s.searchEngine != nil && s.searchEngine.Available() {
-			matchedIDs, err := s.searchEngine.Search(rawQuery)
-			if err == nil {
+		if s.searchEngine != nil && s.searchEngine.Available() && s.store.IsCacheSynced() {
+			if matchedIDs, err := s.searchEngine.Search(rawQuery); err == nil {
 				usedSearchEngine = true
 				for _, id := range matchedIDs {
-					markMatchedCard(matchedRootIDs, id)
+					markMatchedCard(matchedRootIDs, id, "")
 				}
 			}
 		}
 		if !usedSearchEngine {
-			for _, t := range cards {
-				if matchesCardQuery(t, query) {
-					markMatchedCard(matchedRootIDs, t.ID)
+			// Scan full cards on disk so Markdown body content (omitted from SQLite cards cache)
+			// and empty-column subcards are searched accurately.
+			if matchedCards, err := s.store.SearchCardsByQuery(rawQuery); err == nil {
+				for _, c := range matchedCards {
+					markMatchedCard(matchedRootIDs, c.ID, c.ParentID)
 				}
-			}
-			// Also check subcards of visible root cards (subcards may have empty column_id)
-			for _, t := range cards {
-				if childIDs[t.ID] || matchedRootIDs[t.ID] {
-					continue
-				}
-				if subs, err := s.store.GetSubcardsByParentID(t.ID); err == nil {
-					for _, sub := range subs {
-						if matchesCardQuery(sub, query) {
-							matchedRootIDs[t.ID] = true
-							break
-						}
+			} else {
+				for _, t := range cards {
+					if model.MatchesCardQuery(t, query) {
+						markMatchedCard(matchedRootIDs, t.ID, t.ParentID)
 					}
 				}
 			}
 		}
 	}
 
-	// Build root cards list with attached subcards
-	rootCards := make([]*model.Card, 0)
+	// Build root cards list with batch-attached subcards (avoids N+1 queries)
+	selectedRoots := make([]*model.Card, 0)
 	for _, t := range cards {
 		if childIDs[t.ID] {
 			// Subcards are attached to root cards
@@ -188,31 +186,20 @@ func (s *Server) handleGetCards(w http.ResponseWriter, r *http.Request) {
 		if matchedRootIDs != nil && !matchedRootIDs[t.ID] {
 			continue
 		}
+		selectedRoots = append(selectedRoots, t)
+	}
 
-		s.attachSubcardDetails(t)
+	subcardsMap := s.store.GetSubcardsByParentIDs(selectedRoots)
+	rootCards := make([]*model.Card, 0, len(selectedRoots))
+	for _, t := range selectedRoots {
+		applySubcardDetails(t, subcardsMap[t.ID])
 		rootCards = append(rootCards, toLightweightCard(t))
 	}
 
 	respondJSON(w, http.StatusOK, rootCards)
 }
 
-func matchesCardQuery(t *model.Card, lowerQuery string) bool {
-	if strings.Contains(strings.ToLower(t.Title), lowerQuery) ||
-		strings.Contains(strings.ToLower(t.Content), lowerQuery) ||
-		strings.Contains(strings.ToLower(t.Summary), lowerQuery) {
-		return true
-	}
-	for _, tag := range t.Tags {
-		if strings.Contains(strings.ToLower(tag), lowerQuery) {
-			return true
-		}
-	}
-	cfText := model.ExtractCustomFieldsSearchText(t.CustomFields)
-	return strings.Contains(strings.ToLower(cfText), lowerQuery)
-}
-
-func (s *Server) attachSubcardDetails(card *model.Card) {
-	subs, _ := s.store.GetSubcardsByParentID(card.ID)
+func applySubcardDetails(card *model.Card, subs []*model.Card) {
 	card.SubcardsCount = len(subs)
 	completed := 0
 	lightweightSubs := make([]*model.Card, len(subs))
@@ -224,6 +211,11 @@ func (s *Server) attachSubcardDetails(card *model.Card) {
 	}
 	card.SubcardsCompletedCount = completed
 	card.SubcardDetails = lightweightSubs
+}
+
+func (s *Server) attachSubcardDetails(card *model.Card) {
+	subs, _ := s.store.GetSubcardsByParentID(card.ID)
+	applySubcardDetails(card, subs)
 }
 
 func (s *Server) handleGetCard(w http.ResponseWriter, r *http.Request) {
@@ -574,7 +566,11 @@ func (s *Server) handleUpdateCard(w http.ResponseWriter, r *http.Request) {
 	// Save old column ID before update to correctly detect column change
 	oldColumnID := card.ColumnID
 	if payload.ColumnID != nil {
-		card.ColumnID = *payload.ColumnID
+		card.ColumnID = strings.TrimSpace(*payload.ColumnID)
+	}
+	if card.ParentID == "" && card.ColumnID == "" {
+		respondError(w, http.StatusBadRequest, "column_id cannot be empty for root cards")
+		return
 	}
 	if payload.Tags != nil {
 		card.Tags = payload.Tags
@@ -590,12 +586,12 @@ func (s *Server) handleUpdateCard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	targetColumnID := card.ColumnID
-	columnChanged := payload.ColumnID != nil && *payload.ColumnID != oldColumnID
+	columnChanged := payload.ColumnID != nil && card.ColumnID != oldColumnID
 
-	// Calculate new Rank if explicit rank, or prev_id / next_id provided, or column changed
+	// Calculate new Rank if explicit rank, or prev_id / next_id provided, or moved into a non-empty column
 	if payload.Rank != nil {
 		card.Rank = *payload.Rank
-	} else if payload.PrevID != "" || payload.NextID != "" || columnChanged {
+	} else if payload.PrevID != "" || payload.NextID != "" || (columnChanged && targetColumnID != "") {
 		newRank, err := s.calculateRank(targetColumnID, card.ID, payload.PrevID, payload.NextID)
 		if err != nil {
 			respondError(w, http.StatusInternalServerError, err.Error())
@@ -612,6 +608,8 @@ func (s *Server) handleUpdateCard(w http.ResponseWriter, r *http.Request) {
 	if parentChanged {
 		_ = s.store.SyncParentSubcardLinks(card.ID, oldParentID, newParentID, card.Completed)
 	}
+
+	s.attachSubcardDetails(card)
 
 	respondJSON(w, http.StatusOK, card)
 }

@@ -1,11 +1,14 @@
 package cache
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +36,9 @@ func NewSQLiteCache(dbPath string) (*SQLiteCache, error) {
 		return nil, fmt.Errorf("failed to open sqlite db: %w", err)
 	}
 
+	// SQLite handles concurrent writers best with a single connection and busy timeout.
+	db.SetMaxOpenConns(1)
+	_, _ = db.Exec("PRAGMA busy_timeout=5000;")
 	// Enable WAL mode
 	_, _ = db.Exec("PRAGMA journal_mode=WAL;")
 
@@ -255,6 +261,14 @@ func (c *SQLiteCache) UpsertCard(card *model.Card) error {
 		subcardsJSON = []byte("[]")
 	}
 
+	// Check previous tags to determine if any tag was removed (avoids full-table prune on every save)
+	var prevTagsJSON sql.NullString
+	err = tx.QueryRow("SELECT tags FROM cards WHERE id = ?", card.ID).Scan(&prevTagsJSON)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("failed to query previous tags: %w", err)
+	}
+	tagsRemoved := hasRemovedTags(prevTagsJSON.String, card.Tags)
+
 	upsertSQL := `
 	INSERT INTO cards (id, parent_id, title, column_id, rank, tags, created_at, updated_at, file_path, custom_fields, summary, subcards)
 	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -321,11 +335,40 @@ func (c *SQLiteCache) UpsertCard(card *model.Card) error {
 		}
 	}
 
-	if err := pruneUnusedTagsTx(tx); err != nil {
-		return fmt.Errorf("failed to prune unused tags: %w", err)
+	if tagsRemoved {
+		if err := pruneUnusedTagsTx(tx); err != nil {
+			return fmt.Errorf("failed to prune unused tags: %w", err)
+		}
 	}
 
 	return tx.Commit()
+}
+
+func hasRemovedTags(prevTagsJSON string, nextTags []string) bool {
+	if prevTagsJSON == "" || prevTagsJSON == "[]" || prevTagsJSON == "null" {
+		return false
+	}
+	var prevTags []string
+	if err := json.Unmarshal([]byte(prevTagsJSON), &prevTags); err != nil {
+		return true
+	}
+	if len(prevTags) == 0 {
+		return false
+	}
+	nextSet := make(map[string]struct{}, len(nextTags))
+	for _, tag := range nextTags {
+		if trimmed := strings.TrimSpace(tag); trimmed != "" {
+			nextSet[trimmed] = struct{}{}
+		}
+	}
+	for _, tag := range prevTags {
+		if trimmed := strings.TrimSpace(tag); trimmed != "" {
+			if _, exists := nextSet[trimmed]; !exists {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (c *SQLiteCache) DeleteCard(id string) error {
@@ -560,32 +603,30 @@ func (c *SQLiteCache) SearchFTS(query string) ([]string, error) {
 			return nil, fmt.Errorf("fts5 search failed: %w", errFallback)
 		}
 	}
-	defer func() { _ = rows.Close() }()
-
 	var ids []string
 	for rows.Next() {
 		var id string
-		if err := rows.Scan(&id); err == nil {
+		if scanErr := rows.Scan(&id); scanErr == nil {
 			ids = append(ids, id)
 		}
 	}
+	_ = rows.Close()
 
 	// If escaped query yielded no results, retry with raw query only when all terms are >= 3 runes
 	// (FTS5 trigram silently ignores unquoted terms shorter than 3 characters).
 	if len(ids) == 0 && err == nil && allTermsAtLeastThreeRunes(cleanQuery) {
-		_ = rows.Close()
 		rawRows, errRaw := c.db.Query(
 			"SELECT id FROM cards_fts WHERE cards_fts MATCH ?",
 			cleanQuery,
 		)
 		if errRaw == nil {
-			defer func() { _ = rawRows.Close() }()
 			for rawRows.Next() {
 				var id string
 				if scanErr := rawRows.Scan(&id); scanErr == nil {
 					ids = append(ids, id)
 				}
 			}
+			_ = rawRows.Close()
 		}
 	}
 
@@ -639,52 +680,6 @@ func escapeLikePattern(s string) string {
 	return r.Replace(s)
 }
 
-// GetFilePathsByColumnIDs returns file paths of cards in specified column IDs, ordered by column_id and rank using idx_cards_column_rank.
-func (c *SQLiteCache) GetFilePathsByColumnIDs(columnIDs []string) ([]string, error) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
-	if len(columnIDs) == 0 {
-		return nil, nil
-	}
-
-	placeholders := make([]string, len(columnIDs))
-	args := make([]any, len(columnIDs))
-	for i, id := range columnIDs {
-		placeholders[i] = "?"
-		args[i] = id
-	}
-
-	query := fmt.Sprintf(
-		"SELECT file_path FROM cards WHERE column_id IN (%s) ORDER BY rank ASC, id ASC",
-		strings.Join(placeholders, ","),
-	) // #nosec G201 -- placeholders construction uses sanitized '?' placeholders
-
-	rows, err := c.db.Query(query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query file_paths by column_ids: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	var paths []string
-	for rows.Next() {
-		var path string
-		if err := rows.Scan(&path); err != nil {
-			return nil, fmt.Errorf("failed to scan file_path: %w", err)
-		}
-		paths = append(paths, path)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error during rows iteration: %w", err)
-	}
-	return paths, nil
-}
-
-// GetFilePathsByColumnID returns file paths of cards in a single column ID, ordered by rank using idx_cards_column_rank.
-func (c *SQLiteCache) GetFilePathsByColumnID(columnID string) ([]string, error) {
-	return c.GetFilePathsByColumnIDs([]string{columnID})
-}
-
 const cardSelectColumns = "id, parent_id, title, column_id, rank, tags, created_at, updated_at, file_path, custom_fields, summary, subcards"
 
 type rowScanner interface {
@@ -734,67 +729,39 @@ func (c *SQLiteCache) GetCardsByColumnIDs(columnIDs []string) ([]*model.Card, er
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	if len(columnIDs) == 0 {
-		return nil, nil
-	}
-
-	placeholders := make([]string, len(columnIDs))
-	args := make([]any, len(columnIDs))
-	for i, id := range columnIDs {
-		placeholders[i] = "?"
-		args[i] = id
-	}
-
-	query := fmt.Sprintf(
-		"SELECT %s FROM cards WHERE column_id IN (%s) ORDER BY rank ASC, id ASC",
-		cardSelectColumns,
-		strings.Join(placeholders, ","),
-	) // #nosec G201 -- cardSelectColumns is a constant and placeholders uses sanitized '?' placeholders
-
-	rows, err := c.db.Query(query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query cards by column_ids: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
 	var cards []*model.Card
-	for rows.Next() {
-		t, err := scanCard(rows)
-		if err != nil {
-			return nil, fmt.Errorf("failed to scan card: %w", err)
-		}
-		cards = append(cards, t)
+	err := c.queryCardsByInClause(
+		"column_id",
+		" ORDER BY rank ASC, id ASC",
+		columnIDs,
+		func(card *model.Card) {
+			cards = append(cards, card)
+		},
+	)
+	if err != nil {
+		return nil, err
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error during rows iteration: %w", err)
+	if len(columnIDs) > sqliteInClauseChunkSize {
+		slices.SortFunc(cards, func(a, b *model.Card) int {
+			if a.Rank != b.Rank {
+				return cmp.Compare(a.Rank, b.Rank)
+			}
+			return cmp.Compare(a.ID, b.ID)
+		})
 	}
 	return cards, nil
 }
 
 // GetSubcardsByParentID returns all subcards belonging to the specified parent card ID from SQLite cache.
 func (c *SQLiteCache) GetSubcardsByParentID(parentID string) ([]*model.Card, error) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
-	query := "SELECT " + cardSelectColumns + " FROM cards WHERE parent_id = ? ORDER BY rank ASC, id ASC"
-	rows, err := c.db.Query(query, parentID)
+	if parentID == "" {
+		return nil, nil
+	}
+	subsByParent, err := c.GetSubcardsByParentIDs([]string{parentID})
 	if err != nil {
-		return nil, fmt.Errorf("failed to query subcards by parent_id: %w", err)
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-
-	var cards []*model.Card
-	for rows.Next() {
-		t, err := scanCard(rows)
-		if err != nil {
-			return nil, fmt.Errorf("failed to scan subcard: %w", err)
-		}
-		cards = append(cards, t)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error during subcards iteration: %w", err)
-	}
-	return cards, nil
+	return subsByParent[parentID], nil
 }
 
 // GetCardByID returns a single card by its ID from SQLite cache.
@@ -813,4 +780,108 @@ func (c *SQLiteCache) GetCardByID(id string) (*model.Card, error) {
 		return nil, fmt.Errorf("failed to scan card by id: %w", err)
 	}
 	return t, nil
+}
+
+const sqliteInClauseChunkSize = 500
+
+func uniqueNonEmptyStrings(items []string) []string {
+	seen := make(map[string]struct{}, len(items))
+	unique := make([]string, 0, len(items))
+	for _, item := range items {
+		if item == "" {
+			continue
+		}
+		if _, exists := seen[item]; !exists {
+			seen[item] = struct{}{}
+			unique = append(unique, item)
+		}
+	}
+	return unique
+}
+
+func (c *SQLiteCache) queryCardsByInClause(
+	whereCol string,
+	orderBy string,
+	values []string,
+	visit func(*model.Card),
+) error {
+	uniqueVals := uniqueNonEmptyStrings(values)
+	if len(uniqueVals) == 0 {
+		return nil
+	}
+
+	for start := 0; start < len(uniqueVals); start += sqliteInClauseChunkSize {
+		end := min(start+sqliteInClauseChunkSize, len(uniqueVals))
+		chunk := uniqueVals[start:end]
+
+		placeholders := make([]string, len(chunk))
+		args := make([]any, len(chunk))
+		for i, val := range chunk {
+			placeholders[i] = "?"
+			args[i] = val
+		}
+
+		query := fmt.Sprintf(
+			"SELECT %s FROM cards WHERE %s IN (%s)%s",
+			cardSelectColumns,
+			whereCol,
+			strings.Join(placeholders, ","),
+			orderBy,
+		) // #nosec G201 -- cardSelectColumns, whereCol, and orderBy are internal constants; placeholders are '?'
+
+		rows, err := c.db.Query(query, args...)
+		if err != nil {
+			return fmt.Errorf("failed to query cards by %s: %w", whereCol, err)
+		}
+
+		for rows.Next() {
+			card, scanErr := scanCard(rows)
+			if scanErr != nil {
+				_ = rows.Close()
+				return fmt.Errorf("failed to scan card: %w", scanErr)
+			}
+			visit(card)
+		}
+		iterErr := rows.Err()
+		_ = rows.Close()
+		if iterErr != nil {
+			return fmt.Errorf("error during cards by %s iteration: %w", whereCol, iterErr)
+		}
+	}
+	return nil
+}
+
+// GetCardsByIDs returns a map of cards by their IDs from SQLite cache in chunked queries.
+func (c *SQLiteCache) GetCardsByIDs(ids []string) (map[string]*model.Card, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	result := make(map[string]*model.Card, len(ids))
+	err := c.queryCardsByInClause("id", "", ids, func(card *model.Card) {
+		result[card.ID] = card
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// GetSubcardsByParentIDs returns subcards grouped by parent_id in chunked queries.
+func (c *SQLiteCache) GetSubcardsByParentIDs(parentIDs []string) (map[string][]*model.Card, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	result := make(map[string][]*model.Card, len(parentIDs))
+	err := c.queryCardsByInClause(
+		"parent_id",
+		" ORDER BY rank ASC, id ASC",
+		parentIDs,
+		func(card *model.Card) {
+			result[card.ParentID] = append(result[card.ParentID], card)
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
 }

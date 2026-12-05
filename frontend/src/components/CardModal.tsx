@@ -47,7 +47,6 @@ interface CardModalProps {
 	initialColumnId?: string;
 	customFields?: CustomFieldDef[];
 	availableTags?: string[];
-	allCards?: Card[];
 	onClose: () => void;
 	onSave: (
 		cardData: Partial<Card>,
@@ -70,6 +69,18 @@ interface FormState {
 }
 
 type SaveStatus = "saved" | "saving" | "unsaved" | "error";
+
+const NON_TEXT_INPUT_TYPES = new Set([
+	"button",
+	"checkbox",
+	"color",
+	"file",
+	"image",
+	"radio",
+	"range",
+	"reset",
+	"submit",
+]);
 
 export const CardModal: React.FC<CardModalProps> = ({
 	isOpen,
@@ -149,19 +160,26 @@ export const CardModal: React.FC<CardModalProps> = ({
 	const copyIdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const contentDirtyRef = useRef(false);
 	const saveStatusRef = useRef<SaveStatus>("saved");
+	const saveGenerationRef = useRef(0);
+	const activeSavePromiseRef = useRef<Promise<void> | null>(null);
+	const needsResaveRef = useRef(false);
 	const loadedKeyRef = useRef<string | null>(null);
 	const latestPropsRef = useRef({
 		card,
+		currentParentId,
 		initialColumnId,
 		columns,
 		customFields,
+		onSave,
 		defaultFieldName: t("common.defaultFieldName"),
 	});
 	latestPropsRef.current = {
 		card,
+		currentParentId,
 		initialColumnId,
 		columns,
 		customFields,
+		onSave,
 		defaultFieldName: t("common.defaultFieldName"),
 	};
 
@@ -183,9 +201,10 @@ export const CardModal: React.FC<CardModalProps> = ({
 		};
 	}, [title, columnId, tags, content, customFieldsState]);
 
-	useEffect(() => {
-		saveStatusRef.current = saveStatus;
-	}, [saveStatus]);
+	const updateSaveStatus = useCallback((next: SaveStatus) => {
+		saveStatusRef.current = next;
+		setSaveStatus(next);
+	}, []);
 
 	const reloadHierarchy = useCallback(
 		async (overrideParentId?: string) => {
@@ -221,50 +240,113 @@ export const CardModal: React.FC<CardModalProps> = ({
 		[card, parentId],
 	);
 
+	const resetSaveSession = useCallback(() => {
+		saveGenerationRef.current++;
+		needsResaveRef.current = false;
+		activeSavePromiseRef.current = null;
+		setIsSaving(false);
+		if (autoSaveTimerRef.current) {
+			clearTimeout(autoSaveTimerRef.current);
+			autoSaveTimerRef.current = null;
+		}
+	}, []);
+
 	const executeSave = useCallback(
 		async (formStateToSave?: FormState) => {
-			if (!card) return;
-			const currentState = formStateToSave || latestStateRef.current;
-			if (!currentState.title.trim()) return;
+			if (!latestPropsRef.current.card) return;
+			if (formStateToSave) {
+				latestStateRef.current = formStateToSave;
+			}
 
 			if (autoSaveTimerRef.current) {
 				clearTimeout(autoSaveTimerRef.current);
 				autoSaveTimerRef.current = null;
 			}
 
-			setSaveStatus("saving");
-			setIsSaving(true);
-			try {
-				await onSave(
-					{
-						id: card.id,
-						parent_id: currentParentId,
-						title: currentState.title.trim(),
-						column_id: currentParentId
-							? currentState.columnId
-							: currentState.columnId || getDefaultActiveColumnId(columns),
-						tags: currentState.tags || [],
-						custom_fields: currentState.customFieldsState,
-						content: currentState.content.trimEnd(),
-					},
-					{ silent: true },
-				);
-				setSaveStatus("saved");
-			} catch (err) {
-				console.error("Auto-save error:", err);
-				setSaveStatus("error");
-			} finally {
-				setIsSaving(false);
+			if (activeSavePromiseRef.current) {
+				needsResaveRef.current = true;
+				return activeSavePromiseRef.current;
 			}
+
+			if (!latestStateRef.current.title.trim()) {
+				updateSaveStatus("error");
+				return;
+			}
+
+			const gen = saveGenerationRef.current;
+			let settled = false;
+			const loop = (async () => {
+				setIsSaving(true);
+				try {
+					do {
+						needsResaveRef.current = false;
+						const {
+							card: currentCard,
+							currentParentId: activeParentId,
+							columns: currentColumns,
+							onSave: saveCard,
+						} = latestPropsRef.current;
+						if (!currentCard || gen !== saveGenerationRef.current) return;
+
+						const currentState = latestStateRef.current;
+						if (!currentState.title.trim()) {
+							updateSaveStatus("error");
+							return;
+						}
+
+						updateSaveStatus("saving");
+						try {
+							await saveCard(
+								{
+									id: currentCard.id,
+									parent_id: activeParentId,
+									title: currentState.title.trim(),
+									column_id: activeParentId
+										? currentState.columnId
+										: currentState.columnId ||
+											getDefaultActiveColumnId(currentColumns),
+									tags: currentState.tags || [],
+									custom_fields: currentState.customFieldsState,
+									content: currentState.content.trimEnd(),
+								},
+								{ silent: true },
+							);
+							if (gen !== saveGenerationRef.current) return;
+							if (!needsResaveRef.current && !autoSaveTimerRef.current) {
+								updateSaveStatus("saved");
+							}
+						} catch (err) {
+							console.error("Auto-save error:", err);
+							if (
+								gen === saveGenerationRef.current &&
+								!needsResaveRef.current
+							) {
+								updateSaveStatus("error");
+							}
+						}
+					} while (needsResaveRef.current && gen === saveGenerationRef.current);
+				} finally {
+					settled = true;
+					if (gen === saveGenerationRef.current) {
+						activeSavePromiseRef.current = null;
+						setIsSaving(false);
+					}
+				}
+			})();
+
+			if (!settled) {
+				activeSavePromiseRef.current = loop;
+			}
+			return loop;
 		},
-		[card, currentParentId, columns, onSave],
+		[updateSaveStatus],
 	);
 
 	const triggerAutoSave = useCallback(
 		(newState: FormState, immediate: boolean = false) => {
-			if (!card) return;
+			if (!latestPropsRef.current.card) return;
 
-			setSaveStatus("unsaved");
+			updateSaveStatus("unsaved");
 			if (autoSaveTimerRef.current) {
 				clearTimeout(autoSaveTimerRef.current);
 				autoSaveTimerRef.current = null;
@@ -274,25 +356,32 @@ export const CardModal: React.FC<CardModalProps> = ({
 				void executeSave(newState);
 			} else {
 				autoSaveTimerRef.current = setTimeout(() => {
-					void executeSave(newState);
+					autoSaveTimerRef.current = null;
+					void executeSave();
 				}, 500);
 			}
 		},
-		[card, executeSave],
+		[executeSave, updateSaveStatus],
 	);
 
 	const flushPendingSave = useCallback(async () => {
+		const hadTimer = autoSaveTimerRef.current !== null;
 		if (autoSaveTimerRef.current) {
 			clearTimeout(autoSaveTimerRef.current);
 			autoSaveTimerRef.current = null;
 		}
 		if (
-			card &&
-			(saveStatusRef.current === "unsaved" || saveStatusRef.current === "error")
+			latestPropsRef.current.card &&
+			(hadTimer ||
+				saveStatusRef.current === "unsaved" ||
+				saveStatusRef.current === "error")
 		) {
 			await executeSave();
 		}
-	}, [card, executeSave]);
+		if (activeSavePromiseRef.current) {
+			await activeSavePromiseRef.current;
+		}
+	}, [executeSave]);
 
 	const handleCloseWithSave = useCallback(async () => {
 		await flushPendingSave();
@@ -313,6 +402,7 @@ export const CardModal: React.FC<CardModalProps> = ({
 	useEffect(() => {
 		if (!isOpen) {
 			loadedKeyRef.current = null;
+			resetSaveSession();
 			return;
 		}
 
@@ -321,11 +411,7 @@ export const CardModal: React.FC<CardModalProps> = ({
 			return;
 		}
 		loadedKeyRef.current = nextKey;
-
-		if (autoSaveTimerRef.current) {
-			clearTimeout(autoSaveTimerRef.current);
-			autoSaveTimerRef.current = null;
-		}
+		resetSaveSession();
 
 		const {
 			card: currentCard,
@@ -344,7 +430,7 @@ export const CardModal: React.FC<CardModalProps> = ({
 		const initialTitle = currentCard ? currentCard.title : "";
 		const initialCol = currentCard
 			? currentCard.column_id || ""
-			: initColId || currentColumns[0]?.id || "";
+			: initColId || getDefaultActiveColumnId(currentColumns);
 		const initialTags = currentCard?.tags ? [...currentCard.tags] : [];
 		const initialContent = currentCard ? currentCard.content || "" : "";
 		const initialFields = parseInitialCustomFields(
@@ -358,7 +444,7 @@ export const CardModal: React.FC<CardModalProps> = ({
 		setTags(initialTags);
 		setContent(initialContent);
 		setCustomFieldsState(initialFields);
-		setSaveStatus("saved");
+		updateSaveStatus("saved");
 		setParentId(currentCard?.parent_id);
 		setSubcards(currentCard?.subcard_details || []);
 		setParentCard(null);
@@ -375,7 +461,7 @@ export const CardModal: React.FC<CardModalProps> = ({
 		historyIndexRef.current = 0;
 		setCanUndo(false);
 		setCanRedo(false);
-	}, [isOpen, currentCardId]);
+	}, [isOpen, currentCardId, resetSaveSession, updateSaveStatus]);
 
 	// Fetch full card content + parent/subcards (StrictMode-safe with cancellation)
 	useEffect(() => {
@@ -441,6 +527,9 @@ export const CardModal: React.FC<CardModalProps> = ({
 
 	useEffect(() => {
 		return () => {
+			saveGenerationRef.current++;
+			needsResaveRef.current = false;
+			activeSavePromiseRef.current = null;
 			if (autoSaveTimerRef.current) {
 				clearTimeout(autoSaveTimerRef.current);
 			}
@@ -544,18 +633,23 @@ export const CardModal: React.FC<CardModalProps> = ({
 			}
 
 			const isMod = e.metaKey || e.ctrlKey;
-			if (isMod && !e.isComposing) {
-				if (e.key === "z" || e.key === "Z") {
-					e.preventDefault();
-					e.stopPropagation();
-					if (e.shiftKey) {
-						handleRedo();
-					} else {
-						handleUndo();
-					}
-				} else if (e.key === "y" || e.key === "Y") {
-					e.preventDefault();
-					e.stopPropagation();
+			const key = e.key.toLowerCase();
+			if (isMod && !e.isComposing && (key === "z" || key === "y")) {
+				// Let native Undo/Redo work inside text inputs (MarkdownEditor handles its own Undo/Redo)
+				const target = e.target;
+				const isNativeEditable =
+					(target instanceof HTMLInputElement &&
+						!NON_TEXT_INPUT_TYPES.has(target.type)) ||
+					target instanceof HTMLTextAreaElement ||
+					(target instanceof HTMLElement && target.isContentEditable);
+				if (isNativeEditable) {
+					return;
+				}
+				e.preventDefault();
+				e.stopPropagation();
+				if (key === "z" && !e.shiftKey) {
+					handleUndo();
+				} else {
 					handleRedo();
 				}
 			}
@@ -637,24 +731,26 @@ export const CardModal: React.FC<CardModalProps> = ({
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!title.trim()) return;
 
 		if (card) {
 			await executeSave();
-		} else {
-			setIsSaving(true);
-			try {
-				await onSave({
-					title: title.trim(),
-					column_id: columnId || getDefaultActiveColumnId(columns),
-					tags: tags || [],
-					custom_fields: customFieldsState,
-					content: content.trimEnd(),
-				});
-				onClose();
-			} finally {
-				setIsSaving(false);
-			}
+			return;
+		}
+
+		if (!title.trim()) return;
+
+		setIsSaving(true);
+		try {
+			await onSave({
+				title: title.trim(),
+				column_id: columnId || getDefaultActiveColumnId(columns),
+				tags: tags || [],
+				custom_fields: customFieldsState,
+				content: content.trimEnd(),
+			});
+			onClose();
+		} finally {
+			setIsSaving(false);
 		}
 	};
 
@@ -783,7 +879,11 @@ export const CardModal: React.FC<CardModalProps> = ({
 													? "bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20"
 													: "bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
 									}`}
-									title={t("cardModal.manualSaveTooltip")}
+									title={
+										saveStatus === "error" && !title.trim()
+											? t("cardModal.titleRequired")
+											: t("cardModal.manualSaveTooltip")
+									}
 								>
 									{saveStatus === "saved" && (
 										<>
@@ -806,7 +906,11 @@ export const CardModal: React.FC<CardModalProps> = ({
 									{saveStatus === "error" && (
 										<>
 											<AlertCircle className="w-3.5 h-3.5 text-rose-400" />
-											<span>{t("cardModal.saveError")}</span>
+											<span>
+												{!title.trim()
+													? t("cardModal.titleRequired")
+													: t("cardModal.saveError")}
+											</span>
 										</>
 									)}
 								</button>
@@ -945,6 +1049,7 @@ export const CardModal: React.FC<CardModalProps> = ({
 								onParentChange={(newParentId, newParentCard, newColumnId) => {
 									setParentId(newParentId);
 									setParentCard(newParentCard);
+									latestPropsRef.current.currentParentId = newParentId;
 									if (newColumnId !== undefined) {
 										setColumnId(newColumnId);
 										latestStateRef.current = {

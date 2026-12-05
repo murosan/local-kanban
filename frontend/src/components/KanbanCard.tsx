@@ -129,6 +129,8 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
 					})
 			: [];
 
+	const stopPointerDown = (e: React.PointerEvent) => e.stopPropagation();
+
 	return (
 		<div
 			ref={setNodeRef}
@@ -189,12 +191,10 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
 										<details
 											key={field.id}
 											className="link-disclosure rounded-lg bg-[var(--bg-input)] text-[var(--text-secondary)] border border-[var(--border-color)] transition-all"
+											onPointerDown={stopPointerDown}
 											onClick={(e) => e.stopPropagation()}
 										>
-											<summary
-												className="flex items-center justify-between text-[11px] px-2.5 py-1.5 cursor-pointer select-none hover:bg-[var(--bg-surface)] transition-colors group/lnk rounded-lg"
-												onPointerDown={(e) => e.stopPropagation()}
-											>
+											<summary className="flex items-center justify-between text-[11px] px-2.5 py-1.5 cursor-pointer select-none hover:bg-[var(--bg-surface)] transition-colors group/lnk rounded-lg">
 												<span className="text-[var(--text-secondary)] font-medium truncate max-w-[65%] flex items-center space-x-1.5">
 													<Link2
 														className="w-3.5 h-3.5 text-blue-500 shrink-0"
@@ -233,7 +233,6 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
 																		rel="noopener noreferrer"
 																		data-copy-text={item.url}
 																		onClick={(e) => e.stopPropagation()}
-																		onPointerDown={(e) => e.stopPropagation()}
 																		className="hover:underline text-blue-500 inline-flex items-center space-x-1 font-semibold truncate min-w-0 flex-1"
 																		title={item.url}
 																	>
@@ -293,6 +292,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
 										<div
 											key={field.id}
 											className="rounded-lg bg-[var(--bg-input)] text-[var(--text-secondary)] border border-[var(--border-color)] overflow-hidden transition-all"
+											onPointerDown={stopPointerDown}
 										>
 											<div
 												className="flex items-center justify-between text-[11px] px-2.5 py-1.5 cursor-pointer select-none hover:bg-[var(--bg-surface)] transition-colors group/chk"
@@ -450,7 +450,10 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
 					{((card.subcards_count !== undefined && card.subcards_count > 0) ||
 						(card.subcard_details && card.subcard_details.length > 0) ||
 						(card.subcards && card.subcards.length > 0)) && (
-						<div className="mt-3 pt-2.5 border-t border-[var(--border-color)]">
+						<div
+							className="mt-3 pt-2.5 border-t border-[var(--border-color)]"
+							onPointerDown={stopPointerDown}
+						>
 							<div
 								className="flex items-center justify-between cursor-pointer py-1 select-none group/sub"
 								onClick={(e) => {
@@ -595,7 +598,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
 						{onDuplicate && !isOverlay ? (
 							<button
 								type="button"
-								onPointerDown={(e) => e.stopPropagation()}
+								onPointerDown={stopPointerDown}
 								onClick={(e) => {
 									e.stopPropagation();
 									onDuplicate(card);
