@@ -3,6 +3,7 @@ package cache
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -676,5 +677,69 @@ func TestPruneUnusedTagsOnUpdateAndDelete(t *testing.T) {
 	}
 	if len(tagsAfterDelete) != 1 || tagsAfterDelete[0] != "keep" {
 		t.Errorf("expected only ['keep'] remaining after delete, got %v", tagsAfterDelete)
+	}
+}
+
+func TestBatchLookupChunkingAndDeduplication(t *testing.T) {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "chunk_test.db")
+	c, err := NewSQLiteCache(dbPath)
+	if err != nil {
+		t.Fatalf("failed to init SQLiteCache: %v", err)
+	}
+	defer func() { _ = c.Close() }()
+
+	now := time.Now().UTC()
+	parentID := "parent-chunk-1"
+	subID := "sub-chunk-1"
+	if err := c.SyncAll([]*model.Card{
+		{
+			ID:        parentID,
+			Title:     "Parent",
+			ColumnID:  "col-todo",
+			Rank:      "0|a",
+			CreatedAt: now,
+			UpdatedAt: now,
+			FilePath:  "/tmp/parent.md",
+		},
+		{
+			ID:        subID,
+			ParentID:  parentID,
+			Title:     "Sub",
+			Rank:      "0|a",
+			CreatedAt: now,
+			UpdatedAt: now,
+			FilePath:  "/tmp/sub.md",
+		},
+	}); err != nil {
+		t.Fatalf("SyncAll failed: %v", err)
+	}
+
+	// Build a slice exceeding sqliteInClauseChunkSize with duplicate target IDs across chunks
+	manyIDs := make([]string, 0, sqliteInClauseChunkSize+10)
+	manyIDs = append(manyIDs, parentID, subID)
+	for i := range sqliteInClauseChunkSize + 5 {
+		manyIDs = append(manyIDs, fmt.Sprintf("missing-%d", i))
+	}
+	manyIDs = append(manyIDs, parentID, subID)
+
+	cardsByID, err := c.GetCardsByIDs(manyIDs)
+	if err != nil {
+		t.Fatalf("GetCardsByIDs failed: %v", err)
+	}
+	if len(cardsByID) != 2 || cardsByID[parentID] == nil || cardsByID[subID] == nil {
+		t.Fatalf("expected 2 matched cards across chunks, got %+v", cardsByID)
+	}
+
+	subsByParent, err := c.GetSubcardsByParentIDs(manyIDs)
+	if err != nil {
+		t.Fatalf("GetSubcardsByParentIDs failed: %v", err)
+	}
+	if len(subsByParent[parentID]) != 1 || subsByParent[parentID][0].ID != subID {
+		t.Fatalf(
+			"expected 1 deduplicated subcard for %s, got %+v",
+			parentID,
+			subsByParent[parentID],
+		)
 	}
 }

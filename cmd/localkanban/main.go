@@ -2,13 +2,18 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/murosan/local-kanban/pkg/api"
@@ -36,7 +41,9 @@ func main() {
 
 	switch cmd {
 	case "start", "server":
-		runStart(args)
+		if err := runStart(args); err != nil {
+			log.Fatalf("Server stopped: %v", err)
+		}
 	case "add":
 		runAdd(args)
 	case "mcp":
@@ -47,7 +54,9 @@ func main() {
 		printUsage()
 	default:
 		if strings.HasPrefix(cmd, "-") {
-			runStart(os.Args[1:])
+			if err := runStart(os.Args[1:]); err != nil {
+				log.Fatalf("Server stopped: %v", err)
+			}
 		} else {
 			fmt.Fprintf(os.Stderr, "Unknown command: %s\n\n", cmd)
 			printUsage()
@@ -73,6 +82,7 @@ Options for 'start':
   --host <addr>      Host address to listen on (default: 127.0.0.1 or $HOST)
   --port <port>      Port number to listen on (default: 3737 or $PORT)
   --cards-dir <dir>  Path to cards directory (default: ./cards or $CARDS_DIR)
+  Environment:       CORS_ALLOWED_ORIGINS (comma-separated allowed CORS origins; overrides default localhost)
 
 Options for 'add':
   --status <col>     Target status column ID (default: col-todo)
@@ -115,7 +125,7 @@ func initStoreWithCache(
 	return store, sqliteCache, cleanup
 }
 
-func runStart(args []string) {
+func runStart(args []string) error {
 	fs := flag.NewFlagSet("start", flag.ExitOnError)
 
 	defaultHost := os.Getenv("HOST")
@@ -146,7 +156,9 @@ func runStart(args []string) {
 	}
 
 	if sqliteCache != nil {
-		_ = store.SyncCache()
+		if err := store.SyncCache(); err != nil {
+			log.Printf("Warning: Failed to sync SQLite cache: %v", err)
+		}
 	}
 
 	searchEngine := search.NewEngine(sqliteCache)
@@ -162,7 +174,7 @@ func runStart(args []string) {
 	mux.Handle("/", ui.Handler())
 
 	corsMiddleware := cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"*"},
+		AllowOriginFunc:  isAllowedOrigin,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"*"},
 		ExposedHeaders:   []string{"*"},
@@ -179,17 +191,67 @@ func runStart(args []string) {
 		cleanDir,
 	) // #nosec G706 -- CLI startup configuration log
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	// Note: WriteTimeout is intentionally omitted (0) so long-lived MCP SSE streams are not terminated.
+	// BaseContext uses ctx so open MCP SSE streams close promptly on signal instead of stalling Shutdown.
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           corsMiddleware(mux),
+		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
-	if err := srv.ListenAndServe(); err != nil {
-		log.Fatalf("Server stopped: %v", err)
+
+	errCh := make(chan error, 1)
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
+	select {
+	case err := <-errCh:
+		return err
+	case <-ctx.Done():
+		log.Println("Shutting down server...")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			log.Printf("Warning: graceful shutdown error: %v", err)
+		}
+		return nil
 	}
+}
+
+func isAllowedOrigin(_ *http.Request, origin string) bool {
+	if origin == "" {
+		return true
+	}
+	if envOrigins := strings.TrimSpace(os.Getenv("CORS_ALLOWED_ORIGINS")); envOrigins != "" {
+		if strings.HasSuffix(origin, "/") {
+			return false
+		}
+		for allowed := range strings.SplitSeq(envOrigins, ",") {
+			trimmed := strings.TrimRight(strings.TrimSpace(allowed), "/")
+			if trimmed == "*" || (trimmed != "" && strings.EqualFold(trimmed, origin)) {
+				return true
+			}
+		}
+		return false
+	}
+
+	parsed, err := url.Parse(origin)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") ||
+		!strings.EqualFold(origin, parsed.Scheme+"://"+parsed.Host) ||
+		strings.HasSuffix(parsed.Host, ":") {
+		return false
+	}
+	hostname := strings.ToLower(parsed.Hostname())
+	return hostname == "localhost" || hostname == "127.0.0.1" || hostname == "::1"
 }
 
 func runAdd(args []string) {
@@ -212,17 +274,7 @@ func runAdd(args []string) {
 		"Directory to store card markdown files",
 	)
 
-	var titleParts []string
-	var flagArgs []string
-
-	for i := range args {
-		if strings.HasPrefix(args[i], "-") {
-			flagArgs = args[i:]
-			break
-		} else {
-			titleParts = append(titleParts, args[i])
-		}
-	}
+	titleParts, flagArgs := splitAddArgs(args, fs)
 
 	_ = fs.Parse(flagArgs)
 
@@ -235,21 +287,7 @@ func runAdd(args []string) {
 	store, _, cleanup := initStoreWithCache(*cardsDir, false)
 	defer cleanup()
 
-	allCards, _ := store.GetAllCards()
-	var colCards []*model.Card
-	for _, t := range allCards {
-		if t.ColumnID == *status {
-			colCards = append(colCards, t)
-		}
-	}
-
-	var rank string
-	if len(colCards) == 0 {
-		rank = lexorank.Between("", "")
-	} else {
-		lastRank := colCards[len(colCards)-1].Rank
-		rank = lexorank.Between(lastRank, "")
-	}
+	rank := store.NextRankForColumn(*status)
 
 	var tags []string
 	if *tagsStr != "" {
@@ -280,6 +318,44 @@ func runAdd(args []string) {
 	fmt.Printf("File:     %s\n", card.FilePath)
 }
 
+// splitAddArgs separates positional title tokens and flags so flags may appear
+// either before or after the card title arguments.
+func splitAddArgs(args []string, fs *flag.FlagSet) ([]string, []string) {
+	type boolFlag interface {
+		IsBoolFlag() bool
+	}
+
+	var titleParts, flagArgs []string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			titleParts = append(titleParts, args[i+1:]...)
+			break
+		}
+		if len(arg) <= 1 || !strings.HasPrefix(arg, "-") {
+			titleParts = append(titleParts, arg)
+			continue
+		}
+
+		flagArgs = append(flagArgs, arg)
+		if strings.Contains(arg, "=") || i+1 >= len(args) {
+			continue
+		}
+		name := strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-")
+		if name == "" || strings.HasPrefix(name, "-") {
+			continue
+		}
+		if f := fs.Lookup(name); f != nil {
+			if bf, ok := f.Value.(boolFlag); !ok || !bf.IsBoolFlag() {
+				i++
+				flagArgs = append(flagArgs, args[i])
+			}
+		}
+	}
+
+	return titleParts, flagArgs
+}
+
 func runMCP(args []string) {
 	fs := flag.NewFlagSet("mcp", flag.ExitOnError)
 
@@ -294,7 +370,9 @@ func runMCP(args []string) {
 	defer cleanup()
 
 	if sqliteCache != nil {
-		_ = store.SyncCache()
+		if err := store.SyncCache(); err != nil {
+			log.Printf("Warning: Failed to sync SQLite cache: %v", err)
+		}
 	}
 
 	searchEngine := search.NewEngine(sqliteCache)

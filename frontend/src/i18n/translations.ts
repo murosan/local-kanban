@@ -217,6 +217,7 @@ export const translations = {
 		"cardModal.saved": "保存済み",
 		"cardModal.unsaved": "未保存の変更",
 		"cardModal.saveError": "保存失敗（再試行）",
+		"cardModal.titleRequired": "タイトルを入力してください",
 		"cardModal.deleteConfirm":
 			"このカードのMarkdownファイルを削除してもよろしいですか？",
 		"cardModal.addChecklistItem": "＋ チェック項目を追加",
@@ -592,6 +593,7 @@ export const translations = {
 		"cardModal.saved": "Saved",
 		"cardModal.unsaved": "Unsaved changes",
 		"cardModal.saveError": "Save failed (retry)",
+		"cardModal.titleRequired": "Title is required",
 		"cardModal.deleteConfirm":
 			"Are you sure you want to delete this card Markdown file?",
 		"cardModal.addChecklistItem": "+ Add checklist item",

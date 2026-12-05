@@ -2193,3 +2193,259 @@ func TestArchivedColumnsAndLanesAPI(t *testing.T) {
 		t.Fatalf("expected 3 cards with include_hidden & include_archived, got %d", len(allCards))
 	}
 }
+
+func TestUpdateCardValidationAndSubcardDetails(t *testing.T) {
+	tempDir := t.TempDir()
+	store, err := markdown.NewStore(tempDir)
+	if err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
+	parent := &model.Card{Title: "Parent Card", ColumnID: "col-todo", Rank: "0|i0000i"}
+	if err := store.SaveCard(parent); err != nil {
+		t.Fatalf("failed to save parent: %v", err)
+	}
+	sub := &model.Card{Title: "Child Card", ParentID: parent.ID, Rank: "0|i0000i"}
+	if err := store.SaveCard(sub); err != nil {
+		t.Fatalf("failed to save sub: %v", err)
+	}
+	_ = store.SyncParentSubcardLinks(sub.ID, "", parent.ID, false)
+
+	srv := NewServer(store, search.NewEngine(nil))
+	mux := http.NewServeMux()
+	srv.RegisterRoutes(mux)
+
+	// 1. Clearing column_id on a root card must be rejected with 400
+	emptyColReq := httptest.NewRequest(
+		"PUT",
+		"/api/cards/"+parent.ID,
+		bytes.NewBufferString(`{"column_id":""}`),
+	)
+	wEmptyCol := httptest.NewRecorder()
+	mux.ServeHTTP(wEmptyCol, emptyColReq)
+	if wEmptyCol.Code != http.StatusBadRequest {
+		t.Fatalf(
+			"expected 400 when clearing root card column_id, got %d: %s",
+			wEmptyCol.Code,
+			wEmptyCol.Body.String(),
+		)
+	}
+
+	// 2. Updating a parent card returns attached subcard_details and subcards_count
+	updateReq := httptest.NewRequest(
+		"PUT",
+		"/api/cards/"+parent.ID,
+		bytes.NewBufferString(`{"title":"Parent Card Updated"}`),
+	)
+	wUpdate := httptest.NewRecorder()
+	mux.ServeHTTP(wUpdate, updateReq)
+	if wUpdate.Code != http.StatusOK {
+		t.Fatalf("expected 200 on valid update, got %d: %s", wUpdate.Code, wUpdate.Body.String())
+	}
+	var updated model.Card
+	if err := json.NewDecoder(wUpdate.Body).Decode(&updated); err != nil {
+		t.Fatalf("failed to decode updated card: %v", err)
+	}
+	if updated.SubcardsCount != 1 {
+		t.Errorf("expected SubcardsCount=1 in PUT response, got %d", updated.SubcardsCount)
+	}
+	subsSlice, ok := updated.SubcardDetails.([]any)
+	if !ok || len(subsSlice) != 1 {
+		t.Errorf(
+			"expected 1 subcard in PUT response SubcardDetails, got %+v",
+			updated.SubcardDetails,
+		)
+	}
+
+	// 3. Unlinking an empty-column subcard without specifying column_id must be rejected with 400
+	unlinkNoColReq := httptest.NewRequest(
+		"PUT",
+		"/api/cards/"+sub.ID,
+		bytes.NewBufferString(`{"parent_id":""}`),
+	)
+	wUnlinkNoCol := httptest.NewRecorder()
+	mux.ServeHTTP(wUnlinkNoCol, unlinkNoColReq)
+	if wUnlinkNoCol.Code != http.StatusBadRequest {
+		t.Fatalf(
+			"expected 400 when unlinking subcard without column_id, got %d: %s",
+			wUnlinkNoCol.Code,
+			wUnlinkNoCol.Body.String(),
+		)
+	}
+
+	// 4. Whitespace-padded same column_id must not trigger a rank change
+	second := &model.Card{Title: "Second Todo", ColumnID: "col-todo", Rank: "0|m0000i"}
+	if err := store.SaveCard(second); err != nil {
+		t.Fatalf("failed to save second card: %v", err)
+	}
+	sameColReq := httptest.NewRequest(
+		"PUT",
+		"/api/cards/"+parent.ID,
+		bytes.NewBufferString(`{"column_id":" col-todo "}`),
+	)
+	wSameCol := httptest.NewRecorder()
+	mux.ServeHTTP(wSameCol, sameColReq)
+	if wSameCol.Code != http.StatusOK {
+		t.Fatalf(
+			"expected 200 on trimmed same column_id, got %d: %s",
+			wSameCol.Code,
+			wSameCol.Body.String(),
+		)
+	}
+	var sameColUpdated model.Card
+	if err := json.NewDecoder(wSameCol.Body).Decode(&sameColUpdated); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+	if sameColUpdated.Rank != parent.Rank {
+		t.Errorf("expected rank to remain %q, got %q", parent.Rank, sameColUpdated.Rank)
+	}
+
+	// 5. Clearing column_id on a subcard preserves its rank
+	setSubColReq := httptest.NewRequest(
+		"PUT",
+		"/api/cards/"+sub.ID,
+		bytes.NewBufferString(`{"column_id":"col-todo","rank":"0|z0000i"}`),
+	)
+	wSetSubCol := httptest.NewRecorder()
+	mux.ServeHTTP(wSetSubCol, setSubColReq)
+	if wSetSubCol.Code != http.StatusOK {
+		t.Fatalf(
+			"expected 200 when setting subcard column_id, got %d: %s",
+			wSetSubCol.Code,
+			wSetSubCol.Body.String(),
+		)
+	}
+
+	clearSubColReq := httptest.NewRequest(
+		"PUT",
+		"/api/cards/"+sub.ID,
+		bytes.NewBufferString(`{"column_id":""}`),
+	)
+	wClearSubCol := httptest.NewRecorder()
+	mux.ServeHTTP(wClearSubCol, clearSubColReq)
+	if wClearSubCol.Code != http.StatusOK {
+		t.Fatalf(
+			"expected 200 when clearing subcard column_id, got %d: %s",
+			wClearSubCol.Code,
+			wClearSubCol.Body.String(),
+		)
+	}
+	var clearedSub model.Card
+	if err := json.NewDecoder(wClearSubCol.Body).Decode(&clearedSub); err != nil {
+		t.Fatalf("failed to decode cleared subcard response: %v", err)
+	}
+	if clearedSub.ColumnID != "" {
+		t.Errorf("expected subcard column_id to be empty, got %q", clearedSub.ColumnID)
+	}
+	if clearedSub.Rank != "0|z0000i" {
+		t.Errorf(
+			"expected subcard rank to remain %q when clearing column_id, got %q",
+			"0|z0000i",
+			clearedSub.Rank,
+		)
+	}
+}
+
+func TestSearchFallbackSearchesFullBodyWithSyncedCache(t *testing.T) {
+	tempDir := t.TempDir()
+	store, err := markdown.NewStore(tempDir)
+	if err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
+	c, err := cache.NewSQLiteCache(filepath.Join(tempDir, "cache.db"))
+	if err != nil {
+		t.Fatalf("failed to create cache: %v", err)
+	}
+	defer func() { _ = c.Close() }()
+	store.SetCache(c)
+
+	longPrefix := strings.Repeat("padding text line\n", 40)
+	parent := &model.Card{
+		Title:    "Parent Card",
+		ColumnID: "col-todo",
+		Rank:     "0|i0000i",
+		Content:  longPrefix + "DeepParentBodyToken",
+	}
+	if err := store.SaveCard(parent); err != nil {
+		t.Fatalf("failed to save parent: %v", err)
+	}
+	sub := &model.Card{
+		Title:    "Sub Card",
+		ParentID: parent.ID,
+		Rank:     "0|i0000i",
+		Content:  longPrefix + "DeepSubcardBodyToken",
+	}
+	if err := store.SaveCard(sub); err != nil {
+		t.Fatalf("failed to save sub: %v", err)
+	}
+	_ = store.SyncParentSubcardLinks(sub.ID, "", parent.ID, false)
+
+	if err := store.SyncCache(); err != nil {
+		t.Fatalf("SyncCache failed: %v", err)
+	}
+
+	// Synced cache enabled on store, but searchEngine disabled -> forces in-memory fallback
+	srv := NewServer(store, search.NewEngine(nil))
+	mux := http.NewServeMux()
+	srv.RegisterRoutes(mux)
+
+	for _, q := range []string{"DeepParentBodyToken", "DeepSubcardBodyToken"} {
+		req := httptest.NewRequest("GET", "/api/cards?q="+q, nil)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("GET /api/cards?q=%s failed with %d: %s", q, w.Code, w.Body.String())
+		}
+		var results []*model.Card
+		if err := json.NewDecoder(w.Body).Decode(&results); err != nil {
+			t.Fatalf("failed to decode results for %s: %v", q, err)
+		}
+		if len(results) != 1 || results[0].ID != parent.ID {
+			t.Fatalf(
+				"expected query %q to match parent %s via full body fallback, got %+v",
+				q,
+				parent.ID,
+				results,
+			)
+		}
+	}
+
+	// Unsynced cache with non-nil searchEngine must also fall back to disk search instead of querying stale FTS5
+	emptyCache, err := cache.NewSQLiteCache(filepath.Join(tempDir, "unsynced.db"))
+	if err != nil {
+		t.Fatalf("failed to create unsynced cache: %v", err)
+	}
+	defer func() { _ = emptyCache.Close() }()
+	store.SetCache(emptyCache) // cacheSynced = false
+
+	srvUnsynced := NewServer(store, search.NewEngine(emptyCache))
+	muxUnsynced := http.NewServeMux()
+	srvUnsynced.RegisterRoutes(muxUnsynced)
+
+	for _, q := range []string{"DeepParentBodyToken", "DeepSubcardBodyToken"} {
+		req := httptest.NewRequest("GET", "/api/cards?q="+q, nil)
+		w := httptest.NewRecorder()
+		muxUnsynced.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf(
+				"GET /api/cards?q=%s with unsynced cache failed with %d: %s",
+				q,
+				w.Code,
+				w.Body.String(),
+			)
+		}
+		var results []*model.Card
+		if err := json.NewDecoder(w.Body).Decode(&results); err != nil {
+			t.Fatalf("failed to decode results for %s: %v", q, err)
+		}
+		if len(results) != 1 || results[0].ID != parent.ID {
+			t.Fatalf(
+				"expected query %q with unsynced cache to fall back and match parent %s, got %+v",
+				q,
+				parent.ID,
+				results,
+			)
+		}
+	}
+}

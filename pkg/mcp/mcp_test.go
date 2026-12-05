@@ -684,3 +684,245 @@ func TestMCPSubcardEmptyColumnBehavior(t *testing.T) {
 		t.Fatalf("expected search_cards_fts to return subcard %s, got %+v", sub.ID, sOut.Cards)
 	}
 }
+
+func TestMCPUpdateCardClearDescriptionRankAndSearchFallback(t *testing.T) {
+	tempDir := t.TempDir()
+	store, err := markdown.NewStore(tempDir)
+	if err != nil {
+		t.Fatalf("failed to create store: %v", err)
+	}
+
+	// Intentionally pass nil cache to verify in-memory search fallback
+	mcpSrv, err := NewMCPServer(store, search.NewEngine(nil))
+	if err != nil {
+		t.Fatalf("failed to create MCP server: %v", err)
+	}
+
+	ctx := t.Context()
+	clientTransport, serverTransport := mcpSDK.NewInMemoryTransports()
+	go func() {
+		_ = mcpSrv.MCPServer().Run(ctx, serverTransport)
+	}()
+
+	client := mcpSDK.NewClient(&mcpSDK.Implementation{Name: "test-client", Version: "1.0.0"}, nil)
+	session, err := client.Connect(ctx, clientTransport, nil)
+	if err != nil {
+		t.Fatalf("failed to connect client: %v", err)
+	}
+	defer func() { _ = session.Close() }()
+
+	// Seed an existing card in col-in-progress with a high rank
+	existing := &model.Card{
+		Title:    "Existing In Progress",
+		ColumnID: "col-in-progress",
+		Rank:     "0|m0000i",
+	}
+	if err := store.SaveCard(existing); err != nil {
+		t.Fatalf("failed to save existing card: %v", err)
+	}
+
+	// Create card in col-todo with description
+	card := &model.Card{
+		Title:    "Movable Card",
+		ColumnID: "col-todo",
+		Rank:     "0|a0000i",
+		Content:  "Initial description with SearchableKeyword",
+	}
+	if err := store.SaveCard(card); err != nil {
+		t.Fatalf("failed to save card: %v", err)
+	}
+
+	// 1. search_cards_fts works via in-memory fallback when SQLite cache is unavailable
+	resSearch, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name:      "search_cards_fts",
+		Arguments: map[string]any{"query": "SearchableKeyword"},
+	})
+	if err != nil || resSearch.IsError {
+		t.Fatalf("search_cards_fts fallback failed: err=%v res=%+v", err, resSearch)
+	}
+	var searchOut SearchCardsOutput
+	sBytes, _ := json.Marshal(resSearch.StructuredContent)
+	_ = json.Unmarshal(sBytes, &searchOut)
+	if len(searchOut.Cards) != 1 || searchOut.Cards[0].ID != card.ID {
+		t.Fatalf("expected fallback search to find card %s, got %+v", card.ID, searchOut.Cards)
+	}
+
+	// 2. update_card clears description when empty string is passed, and recalculates rank on status change
+	resUpdate, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "update_card",
+		Arguments: map[string]any{
+			"card_id":     card.ID,
+			"description": "",
+			"status":      "col-in-progress",
+		},
+	})
+	if err != nil || resUpdate.IsError {
+		t.Fatalf("update_card failed: err=%v res=%+v", err, resUpdate)
+	}
+	var updated model.Card
+	uBytes, _ := json.Marshal(resUpdate.StructuredContent)
+	_ = json.Unmarshal(uBytes, &updated)
+	if updated.Content != "" {
+		t.Errorf("expected description to be cleared, got %q", updated.Content)
+	}
+	if updated.Rank <= existing.Rank {
+		t.Errorf(
+			"expected moved card rank (%q) to be after existing card rank (%q)",
+			updated.Rank,
+			existing.Rank,
+		)
+	}
+
+	// 3. Whitespace-padded same status does not recalculate rank
+	resSameStatus, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "update_card",
+		Arguments: map[string]any{
+			"card_id": card.ID,
+			"status":  " col-in-progress ",
+		},
+	})
+	if err != nil || resSameStatus.IsError {
+		t.Fatalf("update_card with padded same status failed: err=%v res=%+v", err, resSameStatus)
+	}
+	var sameStatusUpdated model.Card
+	ssBytes, _ := json.Marshal(resSameStatus.StructuredContent)
+	_ = json.Unmarshal(ssBytes, &sameStatusUpdated)
+	if sameStatusUpdated.ColumnID != "col-in-progress" {
+		t.Errorf("expected trimmed column_id 'col-in-progress', got %q", sameStatusUpdated.ColumnID)
+	}
+	if sameStatusUpdated.Rank != updated.Rank {
+		t.Errorf("expected rank to remain %q, got %q", updated.Rank, sameStatusUpdated.Rank)
+	}
+
+	// 4. Unlinking an empty-column subcard without providing status must fail
+	sub := &model.Card{
+		Title:    "Empty Column Subcard",
+		ParentID: card.ID,
+		Rank:     "0|a0000i",
+	}
+	if err := store.SaveCard(sub); err != nil {
+		t.Fatalf("failed to save subcard: %v", err)
+	}
+	resUnlink, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "update_card",
+		Arguments: map[string]any{
+			"card_id":   sub.ID,
+			"parent_id": "",
+		},
+	})
+	if err == nil && !resUnlink.IsError {
+		t.Fatalf(
+			"expected error when unlinking empty-column subcard without status, got %+v",
+			resUnlink,
+		)
+	}
+
+	// 5. Clearing status on a root card must fail, while clearing status on a subcard succeeds
+	resClearRootStatus, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "update_card",
+		Arguments: map[string]any{
+			"card_id": card.ID,
+			"status":  "",
+		},
+	})
+	if err == nil && !resClearRootStatus.IsError {
+		t.Fatalf("expected error when clearing status on root card, got %+v", resClearRootStatus)
+	}
+
+	resSetSubStatus, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "update_card",
+		Arguments: map[string]any{
+			"card_id": sub.ID,
+			"status":  "col-todo",
+		},
+	})
+	if err != nil || resSetSubStatus.IsError {
+		t.Fatalf("failed to set subcard status: err=%v res=%+v", err, resSetSubStatus)
+	}
+	resClearSubStatus, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "update_card",
+		Arguments: map[string]any{
+			"card_id": sub.ID,
+			"status":  "",
+		},
+	})
+	if err != nil || resClearSubStatus.IsError {
+		t.Fatalf(
+			"expected clearing subcard status to succeed: err=%v res=%+v",
+			err,
+			resClearSubStatus,
+		)
+	}
+	var clearedSub model.Card
+	csBytes, _ := json.Marshal(resClearSubStatus.StructuredContent)
+	_ = json.Unmarshal(csBytes, &clearedSub)
+	if clearedSub.ColumnID != "" {
+		t.Errorf("expected subcard column_id to be cleared, got %q", clearedSub.ColumnID)
+	}
+
+	// 6. update_card_status trims whitespace from new_status
+	resStatusTrim, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name: "update_card_status",
+		Arguments: map[string]any{
+			"card_id":    card.ID,
+			"new_status": " col-done ",
+		},
+	})
+	if err != nil || resStatusTrim.IsError {
+		t.Fatalf("update_card_status with padded status failed: err=%v res=%+v", err, resStatusTrim)
+	}
+	var trimmedCard model.Card
+	tcBytes, _ := json.Marshal(resStatusTrim.StructuredContent)
+	_ = json.Unmarshal(tcBytes, &trimmedCard)
+	if trimmedCard.ColumnID != "col-done" {
+		t.Errorf("expected trimmed column_id 'col-done', got %q", trimmedCard.ColumnID)
+	}
+
+	// 7. search_cards_fts falls back to disk when store cache is unsynced even if searchEngine has a cache
+	unsyncedCache, err := cache.NewSQLiteCache(filepath.Join(tempDir, "unsynced.db"))
+	if err != nil {
+		t.Fatalf("failed to create unsynced cache: %v", err)
+	}
+	defer func() { _ = unsyncedCache.Close() }()
+	store.SetCache(unsyncedCache) // cacheSynced = false
+
+	mcpSrvUnsynced, err := NewMCPServer(store, search.NewEngine(unsyncedCache))
+	if err != nil {
+		t.Fatalf("failed to create unsynced MCP server: %v", err)
+	}
+	clientTransport2, serverTransport2 := mcpSDK.NewInMemoryTransports()
+	go func() {
+		_ = mcpSrvUnsynced.MCPServer().Run(ctx, serverTransport2)
+	}()
+	client2 := mcpSDK.NewClient(
+		&mcpSDK.Implementation{Name: "test-client-2", Version: "1.0.0"},
+		nil,
+	)
+	session2, err := client2.Connect(ctx, clientTransport2, nil)
+	if err != nil {
+		t.Fatalf("failed to connect client2: %v", err)
+	}
+	defer func() { _ = session2.Close() }()
+
+	resUnsyncedSearch, err := session2.CallTool(ctx, &mcpSDK.CallToolParams{
+		Name:      "search_cards_fts",
+		Arguments: map[string]any{"query": "Movable Card"},
+	})
+	if err != nil || resUnsyncedSearch.IsError {
+		t.Fatalf(
+			"search_cards_fts with unsynced cache failed: err=%v res=%+v",
+			err,
+			resUnsyncedSearch,
+		)
+	}
+	var unsyncedOut SearchCardsOutput
+	usBytes, _ := json.Marshal(resUnsyncedSearch.StructuredContent)
+	_ = json.Unmarshal(usBytes, &unsyncedOut)
+	if len(unsyncedOut.Cards) != 1 || unsyncedOut.Cards[0].ID != card.ID {
+		t.Fatalf(
+			"expected unsynced fallback search to find card %s, got %+v",
+			card.ID,
+			unsyncedOut.Cards,
+		)
+	}
+}

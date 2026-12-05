@@ -1007,3 +1007,149 @@ func TestArchivedColumnsAndBoardLanesPersistence(t *testing.T) {
 		)
 	}
 }
+
+func TestGetSubcardsByParentIDsUnsyncedCacheFallback(t *testing.T) {
+	tmpDir := t.TempDir()
+	store, err := NewStore(tmpDir)
+	if err != nil {
+		t.Fatalf("failed to init store: %v", err)
+	}
+
+	parent := &model.Card{Title: "Parent", ColumnID: "col-todo", Rank: "0|a"}
+	if err := store.SaveCard(parent); err != nil {
+		t.Fatalf("failed to save parent: %v", err)
+	}
+	// Subcard linked only via ParentID (not in parent.Subcards)
+	sub := &model.Card{Title: "Legacy Subcard", ParentID: parent.ID, Rank: "0|a"}
+	if err := store.SaveCard(sub); err != nil {
+		t.Fatalf("failed to save subcard: %v", err)
+	}
+
+	dbPath := filepath.Join(tmpDir, "cache.db")
+	c, err := cache.NewSQLiteCache(dbPath)
+	if err != nil {
+		t.Fatalf("failed to create sqlite cache: %v", err)
+	}
+	defer func() { _ = c.Close() }()
+
+	// Attach cache without calling SyncCache yet -> must fall back to disk scan
+	store.SetCache(c)
+	if store.IsCacheSynced() {
+		t.Fatalf("expected IsCacheSynced() to be false before SyncCache")
+	}
+	unsynced := store.GetSubcardsByParentIDs([]*model.Card{parent})
+	if len(unsynced[parent.ID]) != 1 || unsynced[parent.ID][0].ID != sub.ID {
+		t.Fatalf(
+			"expected disk fallback to find subcard %s before SyncCache, got %+v",
+			sub.ID,
+			unsynced[parent.ID],
+		)
+	}
+	unsyncedSingle, err := store.GetSubcardsByParentID(parent.ID)
+	if err != nil || len(unsyncedSingle) != 1 || unsyncedSingle[0].ID != sub.ID {
+		t.Fatalf(
+			"expected GetSubcardsByParentID disk fallback to find subcard %s, got %+v (err=%v)",
+			sub.ID,
+			unsyncedSingle,
+			err,
+		)
+	}
+
+	// After SyncCache, cache path must also return the subcard, skip orphan refs, and deduplicate refs
+	if err := store.SyncCache(); err != nil {
+		t.Fatalf("SyncCache failed: %v", err)
+	}
+	if !store.IsCacheSynced() {
+		t.Fatalf("expected IsCacheSynced() to be true after SyncCache")
+	}
+	parentWithOrphanAndDup := *parent
+	parentWithOrphanAndDup.Subcards = []model.SubcardRef{
+		{ID: "missing-orphan-id", Completed: false},
+		{ID: sub.ID, Completed: true},
+		{ID: sub.ID, Completed: false},
+	}
+	synced := store.GetSubcardsByParentIDs([]*model.Card{&parentWithOrphanAndDup})
+	if len(synced[parent.ID]) != 1 || synced[parent.ID][0].ID != sub.ID ||
+		!synced[parent.ID][0].Completed {
+		t.Fatalf(
+			"expected synced cache to return 1 deduplicated subcard %s, got %+v",
+			sub.ID,
+			synced[parent.ID],
+		)
+	}
+
+	// Unsynced cache with stale rows must fall back to disk for column/visible/tags queries
+	staleCard := &model.Card{
+		ID:       "stale-only-in-cache",
+		Title:    "Stale Card",
+		ColumnID: "col-todo",
+		Rank:     "0|z",
+		Tags:     []string{"stale-tag"},
+	}
+	if err := c.UpsertCard(staleCard); err != nil {
+		t.Fatalf("failed to seed stale cache row: %v", err)
+	}
+	store.SetCache(c) // marks cacheSynced = false
+	if store.IsCacheSynced() {
+		t.Fatalf("expected IsCacheSynced() to be false after SetCache")
+	}
+	colCards, err := store.GetColumnCards("col-todo")
+	if err != nil {
+		t.Fatalf("GetColumnCards failed: %v", err)
+	}
+	if len(colCards) != 1 || colCards[0].ID != parent.ID {
+		t.Fatalf("expected disk fallback to ignore stale cache row, got %+v", colCards)
+	}
+	tags, err := store.GetAllTags()
+	if err != nil {
+		t.Fatalf("GetAllTags failed: %v", err)
+	}
+	if len(tags) != 0 {
+		t.Fatalf("expected disk fallback tags to exclude stale-tag, got %v", tags)
+	}
+
+	// Unsynced cache with stale FilePath must be ignored by GetCardByID
+	otherDir := t.TempDir()
+	staleFilePath := filepath.Join(otherDir, "stale_parent.md")
+	staleContent, serErr := serializeCard(&model.Card{
+		ID:       parent.ID,
+		Title:    "Stale External Copy",
+		ColumnID: "col-todo",
+		Rank:     "0|a",
+	})
+	if serErr != nil {
+		t.Fatalf("serializeCard failed: %v", serErr)
+	}
+	if writeErr := os.WriteFile(staleFilePath, []byte(staleContent), 0o644); writeErr != nil {
+		t.Fatalf("failed to write stale external card file: %v", writeErr)
+	}
+	if err := c.UpsertCard(&model.Card{
+		ID:       parent.ID,
+		Title:    "Stale External Copy",
+		ColumnID: "col-todo",
+		Rank:     "0|a",
+		FilePath: staleFilePath,
+	}); err != nil {
+		t.Fatalf("failed to seed stale path cache row: %v", err)
+	}
+	store.SetCache(c) // marks cacheSynced = false
+	loadedParent, err := store.GetCardByID(parent.ID)
+	if err != nil {
+		t.Fatalf("GetCardByID failed: %v", err)
+	}
+	if loadedParent.Title != parent.Title {
+		t.Fatalf(
+			"expected GetCardByID to read from store dir (%q), got stale file (%q)",
+			parent.Title,
+			loadedParent.Title,
+		)
+	}
+
+	// Unsynced cache DeleteCard must still cascade-delete legacy subcards
+	if err := store.DeleteCard(parent.ID); err != nil {
+		t.Fatalf("DeleteCard failed: %v", err)
+	}
+	if _, err := store.GetCardByID(sub.ID); err == nil {
+		t.Fatalf("expected legacy subcard %s to be deleted with parent before SyncCache", sub.ID)
+	}
+}

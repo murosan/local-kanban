@@ -265,3 +265,28 @@ func TestColumnStatusHelpersAndNormalizeBoardLanes(t *testing.T) {
 		t.Errorf("unexpected second lane: %+v", normalized[1])
 	}
 }
+
+func TestMatchesCardQuery(t *testing.T) {
+	card := &Card{
+		ID:      "card-1",
+		Title:   "Card Title",
+		Content: "SecretBody",
+		Summary: "Short summary",
+		Tags:    []string{"Backend"},
+		CustomFields: []CustomFieldValue{
+			{Name: "Notes", Type: FieldTypeText, Value: "CustomToken", Enabled: true},
+		},
+	}
+
+	for _, query := range []string{"card title", "secretbody", "short summary", "backend", "customtoken"} {
+		if !MatchesCardQuery(card, query) {
+			t.Errorf("expected MatchesCardQuery to match %q", query)
+		}
+	}
+	if MatchesCardQuery(card, "missing") {
+		t.Errorf("expected MatchesCardQuery to return false for non-matching query")
+	}
+	if MatchesCardQuery(nil, "secret") || MatchesCardQuery(card, "") {
+		t.Errorf("expected MatchesCardQuery to return false for nil card or empty query")
+	}
+}

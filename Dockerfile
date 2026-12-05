@@ -25,8 +25,6 @@ WORKDIR /app
 ARG GOOS=linux
 ARG GOARCH=
 
-RUN apk add --no-cache gcc musl-dev
-
 COPY go.mod go.sum* ./
 RUN go mod download
 

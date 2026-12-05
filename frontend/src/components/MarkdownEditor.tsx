@@ -1,20 +1,3 @@
-import Prism from "prismjs";
-import type React from "react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import "prismjs/components/prism-go";
-import "prismjs/components/prism-javascript";
-import "prismjs/components/prism-typescript";
-import "prismjs/components/prism-jsx";
-import "prismjs/components/prism-tsx";
-import "prismjs/components/prism-python";
-import "prismjs/components/prism-css";
-import "prismjs/components/prism-json";
-import "prismjs/components/prism-bash";
-import "prismjs/components/prism-sql";
-import "prismjs/components/prism-markdown";
-import "prismjs/components/prism-yaml";
 import {
 	Bold,
 	Check,
@@ -43,10 +26,25 @@ import {
 	Undo,
 	X,
 } from "lucide-react";
+import type React from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useI18n } from "../i18n/useI18n";
 import { copyTextToClipboard } from "../utils/copyCommand";
 import { toggleChecklistCheckboxAtLine } from "../utils/markdownChecklist";
 import { applyTabIndent } from "../utils/markdownIndent";
+import {
+	highlightCodeBlock,
+	sanitizeMarkdownUrl,
+} from "../utils/markdownPreview";
 import { extractHeadings, type TocItem } from "../utils/toc";
 
 export interface ChangeOptions {
@@ -69,6 +67,16 @@ type Mode = "edit" | "split" | "preview";
 
 const EDITOR_MODE_KEY = "localkanban_editor_mode";
 const EDITOR_TOC_KEY = "localkanban_editor_toc_open";
+
+const highlightHeadingElement = (targetEl: HTMLElement) => {
+	targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+	targetEl.classList.remove("heading-highlight");
+	void targetEl.offsetWidth; // Force reflow to re-trigger css animation
+	targetEl.classList.add("heading-highlight");
+	setTimeout(() => {
+		targetEl.classList.remove("heading-highlight");
+	}, 2000);
+};
 
 export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 	value,
@@ -227,13 +235,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 				) || previewRef.current.querySelector<HTMLElement>(`#${escapedId}`);
 
 			if (targetEl) {
-				targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
-				targetEl.classList.remove("heading-highlight");
-				void targetEl.offsetWidth; // Force reflow to re-trigger css animation
-				targetEl.classList.add("heading-highlight");
-				setTimeout(() => {
-					targetEl.classList.remove("heading-highlight");
-				}, 2000);
+				highlightHeadingElement(targetEl);
 			}
 		}
 
@@ -666,26 +668,220 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 		}
 	};
 
-	const highlightCode = (code: string, language: string) => {
-		const normalizedLang = (language || "").toLowerCase();
-		const grammar =
-			Prism.languages[normalizedLang] ||
-			Prism.languages.javascript ||
-			Prism.languages.clike;
-		if (!grammar) return code;
-		try {
-			return Prism.highlight(code, grammar, normalizedLang);
-		} catch {
-			return code;
-		}
-	};
+	const latestValueRef = useRef(value);
+	const latestOnChangeRef = useRef(onChange);
+	useLayoutEffect(() => {
+		latestValueRef.current = value;
+		latestOnChangeRef.current = onChange;
+	}, [value, onChange]);
 
-	const handleToggleChecklistByLineNumber = (lineNum?: number) => {
-		const updated = toggleChecklistCheckboxAtLine(value, lineNum);
+	const handleToggleChecklistByLineNumber = useCallback((lineNum?: number) => {
+		const updated = toggleChecklistCheckboxAtLine(
+			latestValueRef.current,
+			lineNum,
+		);
 		if (updated !== null) {
-			onChange(updated, { immediate: true });
+			latestOnChangeRef.current(updated, { immediate: true });
 		}
-	};
+	}, []);
+
+	const headingsLookup = useMemo(() => {
+		const byLineAndLevel = new Map<string, TocItem>();
+		const firstByLevel = new Map<number, TocItem>();
+		for (const h of headings) {
+			byLineAndLevel.set(`${h.lineNumber}:${h.level}`, h);
+			if (!firstByLevel.has(h.level)) {
+				firstByLevel.set(h.level, h);
+			}
+		}
+		return { byLineAndLevel, firstByLevel };
+	}, [headings]);
+
+	const headingsLookupRef = useRef(headingsLookup);
+	headingsLookupRef.current = headingsLookup;
+
+	const markdownComponents = useMemo<Components>(() => {
+		const renderHeading = (
+			level: number,
+			Tag: "h1" | "h2" | "h3" | "h4" | "h5" | "h6",
+		) => {
+			return ({
+				node,
+				children,
+				className,
+				...props
+			}: React.HTMLAttributes<HTMLHeadingElement> & {
+				node?: { position?: { start?: { line?: number } } };
+			}) => {
+				const { byLineAndLevel, firstByLevel } = headingsLookupRef.current;
+				const lineNum = node?.position?.start?.line;
+				const matchedItem = lineNum
+					? byLineAndLevel.get(`${lineNum}:${level}`)
+					: firstByLevel.get(level);
+
+				const headingId = matchedItem?.id;
+
+				return (
+					<Tag
+						id={headingId}
+						data-heading-id={headingId}
+						data-heading-line={matchedItem?.lineNumber}
+						className={`group relative scroll-mt-4 ${className || ""}`}
+						{...props}
+					>
+						<span>{children}</span>
+						{headingId && (
+							<a
+								href={`#${headingId}`}
+								onClick={(e) => {
+									e.preventDefault();
+									if (matchedItem) {
+										setActiveHeadingId(matchedItem.id);
+										const targetEl = e.currentTarget.closest(
+											"[data-heading-id]",
+										) as HTMLElement | null;
+										if (targetEl) {
+											highlightHeadingElement(targetEl);
+										}
+									}
+								}}
+								className="opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity ml-2 text-blue-400 text-xs font-mono select-none inline-block no-underline"
+								title={t("editor.anchorLink")}
+							>
+								#
+							</a>
+						)}
+					</Tag>
+				);
+			};
+		};
+
+		return {
+			h1: renderHeading(1, "h1"),
+			h2: renderHeading(2, "h2"),
+			h3: renderHeading(3, "h3"),
+			h4: renderHeading(4, "h4"),
+			h5: renderHeading(5, "h5"),
+			h6: renderHeading(6, "h6"),
+			li({ node, children, className, ...props }) {
+				const lineNum = node?.position?.start?.line;
+				const isChecklistItem = className?.includes("task-list-item");
+
+				if (isChecklistItem && lineNum) {
+					return (
+						<li
+							{...props}
+							className={className}
+							onClick={(e) => {
+								const target = e.target as HTMLElement;
+								if (
+									target &&
+									target.tagName === "INPUT" &&
+									(target as HTMLInputElement).type === "checkbox"
+								) {
+									e.preventDefault();
+									e.stopPropagation();
+									handleToggleChecklistByLineNumber(lineNum);
+								}
+							}}
+						>
+							{children}
+						</li>
+					);
+				}
+
+				return (
+					<li className={className} {...props}>
+						{children}
+					</li>
+				);
+			},
+			input({ node: _node, ...props }) {
+				if (props.type === "checkbox") {
+					const { disabled, readOnly, checked, ...restProps } = props;
+					void disabled;
+					void readOnly;
+					return (
+						<input
+							{...restProps}
+							checked={!!checked}
+							disabled={false}
+							onChange={() => {}}
+							className="cursor-pointer accent-blue-500 rounded focus:ring-1 focus:ring-blue-500"
+						/>
+					);
+				}
+				return <input {...props} />;
+			},
+			a({ node: _node, children, href, ...props }) {
+				const isWebUrl = href && /^https?:\/\//i.test(href);
+				return (
+					<a
+						href={href || undefined}
+						{...props}
+						{...(isWebUrl
+							? {
+									target: "_blank",
+									rel: "noopener noreferrer",
+								}
+							: {})}
+					>
+						{children}
+					</a>
+				);
+			},
+			img({ node: _node, src, alt, ...props }) {
+				return <img src={src || undefined} alt={alt ?? ""} {...props} />;
+			},
+			pre({ children }) {
+				return <>{children}</>;
+			},
+			code({ node: _node, className, children, ...props }) {
+				const isInline = !className && !String(children).includes("\n");
+
+				if (isInline) {
+					return (
+						<code className={className} {...props}>
+							{children}
+						</code>
+					);
+				}
+
+				const rawLang = (className || "").replace(/^language-/, "");
+				const [langName, filename] = rawLang.split(":");
+				const lang = langName || "text";
+				const codeString = String(children).replace(/\n$/, "");
+				const highlightedHtml = highlightCodeBlock(codeString, lang);
+
+				return (
+					<div className="codeblock">
+						{filename && <div className="filename">{filename}</div>}
+						<button
+							type="button"
+							className="clipboard"
+							onClick={() => {
+								void copyTextToClipboard(codeString);
+							}}
+							title={t("editor.copyCode")}
+						>
+							<Copy />
+						</button>
+						<pre>
+							<code className={`language-${lang}`}>
+								<span
+									className="code-container block"
+									// biome-ignore lint/security/noDangerouslySetInnerHtml: PrismJS outputs escaped syntax-highlighted HTML; fallback escapes raw HTML
+									dangerouslySetInnerHTML={{
+										__html: highlightedHtml,
+									}}
+								/>
+							</code>
+						</pre>
+					</div>
+				);
+			},
+		};
+	}, [handleToggleChecklistByLineNumber, t]);
 
 	return (
 		<div
@@ -1038,272 +1234,13 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 					>
 						{value.trim() ? (
 							<div className="markdown-preview">
-								{(() => {
-									let headingRenderIndex = 0;
-
-									const renderHeading = (
-										level: number,
-										Tag: "h1" | "h2" | "h3" | "h4" | "h5" | "h6",
-									) => {
-										return ({
-											node,
-											children,
-											className,
-											...props
-										}: React.HTMLAttributes<HTMLHeadingElement> & {
-											node?: { position?: { start?: { line?: number } } };
-										}) => {
-											const lineNum = node?.position?.start?.line;
-											let matchedItem: TocItem | undefined;
-
-											if (lineNum) {
-												matchedItem = headings.find(
-													(h) => h.lineNumber === lineNum && h.level === level,
-												);
-											}
-
-											if (
-												!matchedItem &&
-												headingRenderIndex < headings.length
-											) {
-												const current = headings[headingRenderIndex];
-												if (current && current.level === level) {
-													matchedItem = current;
-													headingRenderIndex++;
-												} else {
-													matchedItem = headings.find((h) => h.level === level);
-												}
-											}
-
-											const headingId = matchedItem?.id;
-
-											return (
-												<Tag
-													id={headingId}
-													data-heading-id={headingId}
-													data-heading-line={matchedItem?.lineNumber}
-													className={`group relative scroll-mt-4 ${className || ""}`}
-													{...props}
-												>
-													<span>{children}</span>
-													{headingId && (
-														<a
-															href={`#${headingId}`}
-															onClick={(e) => {
-																e.preventDefault();
-																if (matchedItem) {
-																	setActiveHeadingId(matchedItem.id);
-																	const targetEl = e.currentTarget.closest(
-																		"[data-heading-id]",
-																	) as HTMLElement | null;
-																	if (targetEl) {
-																		targetEl.scrollIntoView({
-																			behavior: "smooth",
-																			block: "start",
-																		});
-																		targetEl.classList.remove(
-																			"heading-highlight",
-																		);
-																		void targetEl.offsetWidth;
-																		targetEl.classList.add("heading-highlight");
-																		setTimeout(() => {
-																			targetEl.classList.remove(
-																				"heading-highlight",
-																			);
-																		}, 2000);
-																	}
-																}
-															}}
-															className="opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity ml-2 text-blue-400 text-xs font-mono select-none inline-block no-underline"
-															title={t("editor.anchorLink")}
-														>
-															#
-														</a>
-													)}
-												</Tag>
-											);
-										};
-									};
-
-									return (
-										<ReactMarkdown
-											remarkPlugins={[remarkGfm]}
-											urlTransform={(url) => {
-												if (!url) return "";
-												const trimmed = url.trim();
-												const sanitized = trimmed.replace(
-													// biome-ignore lint/suspicious/noControlCharactersInRegex: strip control characters for URL protocol sanitization
-													/[\u0000-\u0020\u007F-\u009F]/g,
-													"",
-												);
-												const colonIndex = sanitized.indexOf(":");
-												if (colonIndex !== -1) {
-													const protocol = sanitized
-														.slice(0, colonIndex)
-														.toLowerCase();
-													if (
-														protocol === "javascript" ||
-														protocol === "vbscript"
-													) {
-														return "";
-													}
-													if (
-														protocol === "data" &&
-														!/^data:image\/(png|jpg|jpeg|gif|webp|svg\+xml);/i.test(
-															sanitized,
-														)
-													) {
-														return "";
-													}
-												}
-												return url;
-											}}
-											components={{
-												h1: renderHeading(1, "h1"),
-												h2: renderHeading(2, "h2"),
-												h3: renderHeading(3, "h3"),
-												h4: renderHeading(4, "h4"),
-												h5: renderHeading(5, "h5"),
-												h6: renderHeading(6, "h6"),
-												li({ node, children, className, ...props }) {
-													const lineNum = node?.position?.start?.line;
-													const isChecklistItem =
-														className?.includes("task-list-item");
-
-													if (isChecklistItem && lineNum) {
-														return (
-															<li
-																{...props}
-																className={className}
-																onClick={(e) => {
-																	const target = e.target as HTMLElement;
-																	if (
-																		target &&
-																		target.tagName === "INPUT" &&
-																		(target as HTMLInputElement).type ===
-																			"checkbox"
-																	) {
-																		e.preventDefault();
-																		e.stopPropagation();
-																		handleToggleChecklistByLineNumber(lineNum);
-																	}
-																}}
-															>
-																{children}
-															</li>
-														);
-													}
-
-													return (
-														<li className={className} {...props}>
-															{children}
-														</li>
-													);
-												},
-												input({ node: _node, ...props }) {
-													if (props.type === "checkbox") {
-														const {
-															disabled,
-															readOnly,
-															checked,
-															...restProps
-														} = props;
-														void disabled;
-														void readOnly;
-														return (
-															<input
-																{...restProps}
-																checked={!!checked}
-																disabled={false}
-																onChange={() => {}}
-																className="cursor-pointer accent-blue-500 rounded focus:ring-1 focus:ring-blue-500"
-															/>
-														);
-													}
-													return <input {...props} />;
-												},
-												a({ node: _node, children, href, ...props }) {
-													const isWebUrl = href && /^https?:\/\//i.test(href);
-													return (
-														<a
-															href={href}
-															{...props}
-															{...(isWebUrl
-																? {
-																		target: "_blank",
-																		rel: "noopener noreferrer",
-																	}
-																: {})}
-														>
-															{children}
-														</a>
-													);
-												},
-												pre({ children }) {
-													return <>{children}</>;
-												},
-												code({ node: _node, className, children, ...props }) {
-													const isInline =
-														!className && !String(children).includes("\n");
-
-													if (isInline) {
-														return (
-															<code className={className} {...props}>
-																{children}
-															</code>
-														);
-													}
-
-													const rawLang = (className || "").replace(
-														/^language-/,
-														"",
-													);
-													const [langName, filename] = rawLang.split(":");
-													const lang = langName || "text";
-													const codeString = String(children).replace(
-														/\n$/,
-														"",
-													);
-													const highlightedHtml = highlightCode(
-														codeString,
-														lang,
-													);
-
-													return (
-														<div className="codeblock">
-															{filename && (
-																<div className="filename">{filename}</div>
-															)}
-															<button
-																type="button"
-																className="clipboard"
-																onClick={() => {
-																	void copyTextToClipboard(codeString);
-																}}
-																title={t("editor.copyCode")}
-															>
-																<Copy />
-															</button>
-															<pre>
-																<code className={`language-${lang}`}>
-																	<div
-																		className="code-container"
-																		// biome-ignore lint/security/noDangerouslySetInnerHtml: PrismJS outputs escaped syntax-highlighted HTML
-																		dangerouslySetInnerHTML={{
-																			__html: highlightedHtml,
-																		}}
-																	/>
-																</code>
-															</pre>
-														</div>
-													);
-												},
-											}}
-										>
-											{value}
-										</ReactMarkdown>
-									);
-								})()}
+								<ReactMarkdown
+									remarkPlugins={[remarkGfm]}
+									urlTransform={sanitizeMarkdownUrl}
+									components={markdownComponents}
+								>
+									{value}
+								</ReactMarkdown>
 							</div>
 						) : (
 							<div className="flex flex-col items-center justify-center h-full text-[var(--text-muted)] text-xs py-8">

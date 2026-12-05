@@ -46,8 +46,8 @@ type UpdateCardInput struct {
 	CardID       string                   `json:"card_id"                 jsonschema:"Card ID to update"`
 	ParentID     *string                  `json:"parent_id,omitempty"     jsonschema:"Optional new parent card ID"`
 	Title        string                   `json:"title,omitempty"         jsonschema:"Optional new title"`
-	Description  string                   `json:"description,omitempty"   jsonschema:"Optional new markdown content/description"`
-	Status       string                   `json:"status,omitempty"        jsonschema:"Optional new status column ID"`
+	Description  *string                  `json:"description,omitempty"   jsonschema:"Optional new markdown content/description (pass empty string to clear)"`
+	Status       *string                  `json:"status,omitempty"        jsonschema:"Optional new status column ID (pass empty string to clear on subcards)"`
 	Tags         []string                 `json:"tags,omitempty"          jsonschema:"Optional new list of tags"`
 	TargetRank   string                   `json:"target_rank,omitempty"   jsonschema:"Optional new LexoRank string"`
 	CustomFields []model.CustomFieldValue `json:"custom_fields,omitempty" jsonschema:"Optional custom field values"`
@@ -122,13 +122,12 @@ func (s *Server) registerTools() {
 					seen[t.ID] = true
 				}
 				activeParents := cards
+				subcardsByParent := s.store.GetSubcardsByParentIDs(activeParents)
 				for _, t := range activeParents {
-					if subs, subErr := s.store.GetSubcardsByParentID(t.ID); subErr == nil {
-						for _, sub := range subs {
-							if !seen[sub.ID] {
-								cards = append(cards, sub)
-								seen[sub.ID] = true
-							}
+					for _, sub := range subcardsByParent[t.ID] {
+						if !seen[sub.ID] {
+							cards = append(cards, sub)
+							seen[sub.ID] = true
 						}
 					}
 				}
@@ -192,13 +191,7 @@ func (s *Server) registerTools() {
 				newRank = lexorank.Between("", "")
 			}
 		} else {
-			colCards, _ := s.store.GetColumnCards(status)
-			if len(colCards) == 0 {
-				newRank = lexorank.Between("", "")
-			} else {
-				lastRank := colCards[len(colCards)-1].Rank
-				newRank = lexorank.Between(lastRank, "")
-			}
+			newRank = s.store.NextRankForColumn(status)
 		}
 
 		newCard := &model.Card{
@@ -229,7 +222,8 @@ func (s *Server) registerTools() {
 		if input.CardID == "" {
 			return nil, nil, fmt.Errorf("card_id is required")
 		}
-		if input.NewStatus == "" {
+		newStatus := strings.TrimSpace(input.NewStatus)
+		if newStatus == "" {
 			return nil, nil, fmt.Errorf("new_status is required")
 		}
 
@@ -238,17 +232,12 @@ func (s *Server) registerTools() {
 			return nil, nil, fmt.Errorf("card not found: %w", err)
 		}
 
-		columnChanged := card.ColumnID != input.NewStatus
-		card.ColumnID = input.NewStatus
+		columnChanged := card.ColumnID != newStatus
+		card.ColumnID = newStatus
 		if input.TargetRank != "" {
 			card.Rank = input.TargetRank
 		} else if columnChanged {
-			colCards, _ := s.store.GetColumnCards(input.NewStatus)
-			if len(colCards) == 0 {
-				card.Rank = lexorank.Between("", "")
-			} else {
-				card.Rank = lexorank.Between(colCards[len(colCards)-1].Rank, "")
-			}
+			card.Rank = s.store.NextRankForColumn(newStatus)
 		}
 
 		if err := s.store.SaveCard(card); err != nil {
@@ -267,27 +256,45 @@ func (s *Server) registerTools() {
 			return nil, nil, fmt.Errorf("query is required")
 		}
 
-		cardIDs, err := s.searchEngine.Search(input.Query)
-		if err != nil {
-			return nil, nil, fmt.Errorf("search failed: %w", err)
-		}
-
 		activeCards, err := s.store.GetActiveCards()
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to load cards: %w", err)
 		}
 
 		cardMap := make(map[string]*model.Card, len(activeCards))
+		activeSubcardIDs := make(map[string]bool)
 		for _, t := range activeCards {
 			cardMap[t.ID] = t
+			for _, ref := range t.Subcards {
+				activeSubcardIDs[ref.ID] = true
+			}
 		}
 
 		matched := make([]*model.Card, 0)
-		for _, id := range cardIDs {
-			if t, ok := cardMap[id]; ok {
-				matched = append(matched, t)
-			} else if t, err := s.store.GetCardByID(id); err == nil && t != nil && t.ParentID != "" {
-				if _, parentActive := cardMap[t.ParentID]; parentActive {
+		if s.searchEngine != nil && s.searchEngine.Available() && s.store.IsCacheSynced() {
+			if cardIDs, err := s.searchEngine.Search(input.Query); err == nil {
+				for _, id := range cardIDs {
+					if t, ok := cardMap[id]; ok {
+						matched = append(matched, t)
+					} else if t, err := s.store.GetCardByID(id); err == nil && t != nil &&
+						(cardMap[t.ParentID] != nil || activeSubcardIDs[t.ID]) {
+						matched = append(matched, t)
+					}
+				}
+				return nil, &SearchCardsOutput{Cards: matched}, nil
+			}
+		}
+
+		if diskMatches, err := s.store.SearchCardsByQuery(input.Query); err == nil {
+			for _, c := range diskMatches {
+				if cardMap[c.ID] != nil || cardMap[c.ParentID] != nil || activeSubcardIDs[c.ID] {
+					matched = append(matched, c)
+				}
+			}
+		} else {
+			lowerQuery := strings.ToLower(strings.TrimSpace(input.Query))
+			for _, t := range activeCards {
+				if model.MatchesCardQuery(t, lowerQuery) {
 					matched = append(matched, t)
 				}
 			}
@@ -326,17 +333,25 @@ func (s *Server) registerTools() {
 		if strings.TrimSpace(input.Title) != "" {
 			card.Title = strings.TrimSpace(input.Title)
 		}
-		if input.Description != "" {
-			card.Content = input.Description
+		if input.Description != nil {
+			card.Content = *input.Description
 		}
-		if input.Status != "" {
-			card.ColumnID = input.Status
+		columnChanged := false
+		if input.Status != nil {
+			trimmedStatus := strings.TrimSpace(*input.Status)
+			columnChanged = card.ColumnID != trimmedStatus
+			card.ColumnID = trimmedStatus
+		}
+		if card.ParentID == "" && card.ColumnID == "" {
+			return nil, nil, fmt.Errorf("status cannot be empty for root cards")
 		}
 		if input.Tags != nil {
 			card.Tags = input.Tags
 		}
 		if input.TargetRank != "" {
 			card.Rank = input.TargetRank
+		} else if columnChanged && card.ColumnID != "" {
+			card.Rank = s.store.NextRankForColumn(card.ColumnID)
 		}
 		if input.CustomFields != nil {
 			card.CustomFields = input.CustomFields
