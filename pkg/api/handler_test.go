@@ -127,40 +127,40 @@ func TestConfigRoutes(t *testing.T) {
 	}
 }
 
-func TestGetTasksSearchEngine(t *testing.T) {
+func TestGetCardsSearchEngine(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)
 	}
 
-	task1 := &model.Task{
-		Title:    "検索エンジン検証タスク alpha",
+	card1 := &model.Card{
+		Title:    "検索エンジン検証カード alpha",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
 		Tags:     []string{"alpha"},
 		Content:  "アルファのテストコンテンツです",
 	}
-	task2 := &model.Task{
-		Title:    "検索エンジン検証タスク beta",
+	card2 := &model.Card{
+		Title:    "検索エンジン検証カード beta",
 		ColumnID: "col-in-progress",
 		Rank:     "0|b",
 		Tags:     []string{"beta"},
 		Content:  "ベータのテストコンテンツです",
 	}
-	if err := store.SaveTask(task1); err != nil {
-		t.Fatalf("failed to save task1: %v", err)
+	if err := store.SaveCard(card1); err != nil {
+		t.Fatalf("failed to save card1: %v", err)
 	}
-	if err := store.SaveTask(task2); err != nil {
-		t.Fatalf("failed to save task2: %v", err)
+	if err := store.SaveCard(card2); err != nil {
+		t.Fatalf("failed to save card2: %v", err)
 	}
 
 	server := NewServer(store, nil)
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
 
-	// GET /api/tasks?q=alpha
-	req := httptest.NewRequest("GET", "/api/tasks?q=alpha", nil)
+	// GET /api/cards?q=alpha
+	req := httptest.NewRequest("GET", "/api/cards?q=alpha", nil)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 
@@ -168,13 +168,13 @@ func TestGetTasksSearchEngine(t *testing.T) {
 		t.Fatalf("expected status 200, got %d", w.Code)
 	}
 
-	var tasks []*model.Task
-	if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
+	var cards []*model.Card
+	if err := json.NewDecoder(w.Body).Decode(&cards); err != nil {
 		t.Fatalf("failed to decode response: %v", err)
 	}
 
-	if len(tasks) != 1 || tasks[0].Title != "検索エンジン検証タスク alpha" {
-		t.Errorf("expected 1 task matching 'alpha', got %d", len(tasks))
+	if len(cards) != 1 || cards[0].Title != "検索エンジン検証カード alpha" {
+		t.Errorf("expected 1 card matching 'alpha', got %d", len(cards))
 	}
 }
 
@@ -185,13 +185,13 @@ func TestRebuildCache(t *testing.T) {
 		t.Fatalf("failed to create store: %v", err)
 	}
 
-	task := &model.Task{
-		Title:    "Rebuild test task",
+	card := &model.Card{
+		Title:    "Rebuild test card",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
 	}
-	if err := store.SaveTask(task); err != nil {
-		t.Fatalf("failed to save task: %v", err)
+	if err := store.SaveCard(card); err != nil {
+		t.Fatalf("failed to save card: %v", err)
 	}
 
 	server := NewServer(store, nil)
@@ -216,7 +216,7 @@ func TestRebuildCache(t *testing.T) {
 	}
 }
 
-func TestGetTasksEmpty(t *testing.T) {
+func TestGetCardsEmpty(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
@@ -227,7 +227,7 @@ func TestGetTasksEmpty(t *testing.T) {
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
 
-	req := httptest.NewRequest("GET", "/api/tasks", nil)
+	req := httptest.NewRequest("GET", "/api/cards", nil)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 
@@ -241,67 +241,67 @@ func TestGetTasksEmpty(t *testing.T) {
 	}
 }
 
-func TestGetTasksLightweightAndGetTaskByID(t *testing.T) {
+func TestGetCardsLightweightAndGetCardByID(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)
 	}
 
-	task := &model.Task{
-		Title:    "Detailed Task",
+	card := &model.Card{
+		Title:    "Detailed Card",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
-		Content:  "# Header\n\nThis is a long description for the detailed task.",
+		Content:  "# Header\n\nThis is a long description for the detailed card.",
 	}
-	if err := store.SaveTask(task); err != nil {
-		t.Fatalf("failed to save task: %v", err)
+	if err := store.SaveCard(card); err != nil {
+		t.Fatalf("failed to save card: %v", err)
 	}
 
 	server := NewServer(store, nil)
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
 
-	// 1. GET /api/tasks should return lightweight task without content
-	reqList := httptest.NewRequest("GET", "/api/tasks", nil)
+	// 1. GET /api/cards should return lightweight card without content
+	reqList := httptest.NewRequest("GET", "/api/cards", nil)
 	wList := httptest.NewRecorder()
 	mux.ServeHTTP(wList, reqList)
 
 	if wList.Code != http.StatusOK {
-		t.Fatalf("expected status 200 GET /api/tasks, got %d", wList.Code)
+		t.Fatalf("expected status 200 GET /api/cards, got %d", wList.Code)
 	}
 
-	var listTasks []*model.Task
-	if err := json.NewDecoder(wList.Body).Decode(&listTasks); err != nil {
+	var listCards []*model.Card
+	if err := json.NewDecoder(wList.Body).Decode(&listCards); err != nil {
 		t.Fatalf("failed to decode list response: %v", err)
 	}
 
-	if len(listTasks) != 1 {
-		t.Fatalf("expected 1 task, got %d", len(listTasks))
+	if len(listCards) != 1 {
+		t.Fatalf("expected 1 card, got %d", len(listCards))
 	}
-	if listTasks[0].Content != "" {
-		t.Errorf("expected empty content in list view, got %q", listTasks[0].Content)
+	if listCards[0].Content != "" {
+		t.Errorf("expected empty content in list view, got %q", listCards[0].Content)
 	}
-	if listTasks[0].Summary == "" {
+	if listCards[0].Summary == "" {
 		t.Errorf("expected non-empty summary in list view")
 	}
 
-	// 2. GET /api/tasks/{id} should return full task with content
-	reqDetail := httptest.NewRequest("GET", "/api/tasks/"+task.ID, nil)
+	// 2. GET /api/cards/{id} should return full card with content
+	reqDetail := httptest.NewRequest("GET", "/api/cards/"+card.ID, nil)
 	wDetail := httptest.NewRecorder()
 	mux.ServeHTTP(wDetail, reqDetail)
 
 	if wDetail.Code != http.StatusOK {
-		t.Fatalf("expected status 200 GET /api/tasks/{id}, got %d", wDetail.Code)
+		t.Fatalf("expected status 200 GET /api/cards/{id}, got %d", wDetail.Code)
 	}
 
-	var detailTask model.Task
-	if err := json.NewDecoder(wDetail.Body).Decode(&detailTask); err != nil {
+	var detailCard model.Card
+	if err := json.NewDecoder(wDetail.Body).Decode(&detailCard); err != nil {
 		t.Fatalf("failed to decode detail response: %v", err)
 	}
 
-	if detailTask.Content != task.Content {
-		t.Errorf("expected full content %q, got %q", task.Content, detailTask.Content)
+	if detailCard.Content != card.Content {
+		t.Errorf("expected full content %q, got %q", card.Content, detailCard.Content)
 	}
 }
 
@@ -333,27 +333,27 @@ func TestGetTags(t *testing.T) {
 		t.Errorf("expected 0 tags, got %d", len(tagsEmpty))
 	}
 
-	// 2. Add tasks with tags (including duplicates, empty strings, spaces)
-	task1 := &model.Task{
-		Title:    "Task 1",
+	// 2. Add cards with tags (including duplicates, empty strings, spaces)
+	card1 := &model.Card{
+		Title:    "Card 1",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
 		Tags:     []string{"frontend", "react", "ui"},
 	}
-	task2 := &model.Task{
-		Title:    "Task 2",
+	card2 := &model.Card{
+		Title:    "Card 2",
 		ColumnID: "col-in-progress",
 		Rank:     "0|b",
 		Tags:     []string{"backend", "go", "react", "  "},
 	}
-	if err := store.SaveTask(task1); err != nil {
-		t.Fatalf("failed to save task1: %v", err)
+	if err := store.SaveCard(card1); err != nil {
+		t.Fatalf("failed to save card1: %v", err)
 	}
-	if err := store.SaveTask(task2); err != nil {
-		t.Fatalf("failed to save task2: %v", err)
+	if err := store.SaveCard(card2); err != nil {
+		t.Fatalf("failed to save card2: %v", err)
 	}
 
-	// 3. GET /api/tags after tasks added
+	// 3. GET /api/tags after cards added
 	req := httptest.NewRequest("GET", "/api/tags", nil)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
@@ -379,7 +379,7 @@ func TestGetTags(t *testing.T) {
 	}
 }
 
-func TestSubtasksAPI(t *testing.T) {
+func TestSubcardsAPI(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
@@ -390,13 +390,13 @@ func TestSubtasksAPI(t *testing.T) {
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
 
-	// 1. Create Parent Task via POST /api/tasks
+	// 1. Create Parent Card via POST /api/cards
 	parentPayload := map[string]any{
-		"title":     "Parent Task",
+		"title":     "Parent Card",
 		"column_id": "col-todo",
 	}
 	bodyBytes, _ := json.Marshal(parentPayload)
-	reqParent := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(bodyBytes))
+	reqParent := httptest.NewRequest("POST", "/api/cards", bytes.NewReader(bodyBytes))
 	wParent := httptest.NewRecorder()
 	mux.ServeHTTP(wParent, reqParent)
 
@@ -404,19 +404,19 @@ func TestSubtasksAPI(t *testing.T) {
 		t.Fatalf("expected 201 Created for parent, got %d", wParent.Code)
 	}
 
-	var parentTask model.Task
-	if err := json.NewDecoder(wParent.Body).Decode(&parentTask); err != nil {
+	var parentCard model.Card
+	if err := json.NewDecoder(wParent.Body).Decode(&parentCard); err != nil {
 		t.Fatalf("failed to decode parent: %v", err)
 	}
 
-	// 2. Create Subtask 1 via POST /api/tasks
+	// 2. Create Subcard 1 via POST /api/cards
 	sub1Payload := map[string]any{
-		"parent_id": parentTask.ID,
-		"title":     "Subtask 1",
+		"parent_id": parentCard.ID,
+		"title":     "Subcard 1",
 		"column_id": "col-todo",
 	}
 	sub1Bytes, _ := json.Marshal(sub1Payload)
-	reqSub1 := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(sub1Bytes))
+	reqSub1 := httptest.NewRequest("POST", "/api/cards", bytes.NewReader(sub1Bytes))
 	wSub1 := httptest.NewRecorder()
 	mux.ServeHTTP(wSub1, reqSub1)
 
@@ -424,29 +424,29 @@ func TestSubtasksAPI(t *testing.T) {
 		t.Fatalf("expected 201 Created for sub1, got %d", wSub1.Code)
 	}
 
-	var createdSub1 model.Task
+	var createdSub1 model.Card
 	_ = json.NewDecoder(wSub1.Body).Decode(&createdSub1)
 
-	// 3. Create Subtask 2 via POST /api/tasks
+	// 3. Create Subcard 2 via POST /api/cards
 	sub2Payload := map[string]any{
-		"parent_id": parentTask.ID,
-		"title":     "Subtask 2 Done",
+		"parent_id": parentCard.ID,
+		"title":     "Subcard 2 Done",
 		"column_id": "col-todo",
 	}
 	sub2Bytes, _ := json.Marshal(sub2Payload)
-	reqSub2 := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(sub2Bytes))
+	reqSub2 := httptest.NewRequest("POST", "/api/cards", bytes.NewReader(sub2Bytes))
 	wSub2 := httptest.NewRecorder()
 	mux.ServeHTTP(wSub2, reqSub2)
 
 	if wSub2.Code != http.StatusCreated {
 		t.Fatalf("expected 201 Created for sub2, got %d", wSub2.Code)
 	}
-	var createdSub2 model.Task
+	var createdSub2 model.Card
 	_ = json.NewDecoder(wSub2.Body).Decode(&createdSub2)
 
-	// 3.5 Mark sub2 as completed on parent task via PUT /api/tasks/{parentTask.ID}
+	// 3.5 Mark sub2 as completed on parent card via PUT /api/cards/{parentCard.ID}
 	updateParentPayload := map[string]any{
-		"subtasks": []model.SubtaskRef{
+		"subcards": []model.SubcardRef{
 			{ID: createdSub1.ID, Completed: false},
 			{ID: createdSub2.ID, Completed: true},
 		},
@@ -454,7 +454,7 @@ func TestSubtasksAPI(t *testing.T) {
 	upBytes, _ := json.Marshal(updateParentPayload)
 	reqUpdateParent := httptest.NewRequest(
 		"PUT",
-		"/api/tasks/"+parentTask.ID,
+		"/api/cards/"+parentCard.ID,
 		bytes.NewReader(upBytes),
 	)
 	wUpdateParent := httptest.NewRecorder()
@@ -463,56 +463,56 @@ func TestSubtasksAPI(t *testing.T) {
 		t.Fatalf("expected 200 OK for parent update, got %d", wUpdateParent.Code)
 	}
 
-	// 4. GET /api/tasks (verify parent has subtasks count 2, completed 1, and only root task returned)
-	reqGetTasks := httptest.NewRequest("GET", "/api/tasks", nil)
-	wGetTasks := httptest.NewRecorder()
-	mux.ServeHTTP(wGetTasks, reqGetTasks)
+	// 4. GET /api/cards (verify parent has subcards count 2, completed 1, and only root card returned)
+	reqGetCards := httptest.NewRequest("GET", "/api/cards", nil)
+	wGetCards := httptest.NewRecorder()
+	mux.ServeHTTP(wGetCards, reqGetCards)
 
-	if wGetTasks.Code != http.StatusOK {
-		t.Fatalf("expected 200 OK, got %d", wGetTasks.Code)
-	}
-
-	var tasks []*model.Task
-	if err := json.NewDecoder(wGetTasks.Body).Decode(&tasks); err != nil {
-		t.Fatalf("failed to decode tasks: %v", err)
+	if wGetCards.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", wGetCards.Code)
 	}
 
-	if len(tasks) != 1 {
-		t.Fatalf("expected 1 root task, got %d", len(tasks))
+	var cards []*model.Card
+	if err := json.NewDecoder(wGetCards.Body).Decode(&cards); err != nil {
+		t.Fatalf("failed to decode cards: %v", err)
 	}
-	if tasks[0].ID != parentTask.ID {
-		t.Errorf("expected parent task ID %s, got %s", parentTask.ID, tasks[0].ID)
+
+	if len(cards) != 1 {
+		t.Fatalf("expected 1 root card, got %d", len(cards))
 	}
-	if tasks[0].SubtasksCount != 2 {
-		t.Errorf("expected subtasks count 2, got %d", tasks[0].SubtasksCount)
+	if cards[0].ID != parentCard.ID {
+		t.Errorf("expected parent card ID %s, got %s", parentCard.ID, cards[0].ID)
 	}
-	if tasks[0].SubtasksCompletedCount != 1 {
-		t.Errorf("expected subtasks completed count 1, got %d", tasks[0].SubtasksCompletedCount)
+	if cards[0].SubcardsCount != 2 {
+		t.Errorf("expected subcards count 2, got %d", cards[0].SubcardsCount)
 	}
-	subsSlice, ok := tasks[0].SubtaskDetails.([]any)
+	if cards[0].SubcardsCompletedCount != 1 {
+		t.Errorf("expected subcards completed count 1, got %d", cards[0].SubcardsCompletedCount)
+	}
+	subsSlice, ok := cards[0].SubcardDetails.([]any)
 	if !ok || len(subsSlice) != 2 {
-		t.Errorf("expected 2 subtask details attached, got %+v", tasks[0].SubtaskDetails)
+		t.Errorf("expected 2 subcard details attached, got %+v", cards[0].SubcardDetails)
 	}
 
-	// 5. Search query matching subtask title returns parent task
-	reqSearch := httptest.NewRequest("GET", "/api/tasks?q=Done", nil)
+	// 5. Search query matching subcard title returns parent card
+	reqSearch := httptest.NewRequest("GET", "/api/cards?q=Done", nil)
 	wSearch := httptest.NewRecorder()
 	mux.ServeHTTP(wSearch, reqSearch)
 
 	if wSearch.Code != http.StatusOK {
 		t.Fatalf("expected 200 OK for search, got %d", wSearch.Code)
 	}
-	var searchResults []*model.Task
+	var searchResults []*model.Card
 	if err := json.NewDecoder(wSearch.Body).Decode(&searchResults); err != nil {
 		t.Fatalf("failed to decode search results: %v", err)
 	}
-	if len(searchResults) != 1 || searchResults[0].ID != parentTask.ID {
-		t.Errorf("expected parent task to match subtask query, got %+v", searchResults)
+	if len(searchResults) != 1 || searchResults[0].ID != parentCard.ID {
+		t.Errorf("expected parent card to match subcard query, got %+v", searchResults)
 	}
 
-	// 6. Test subtask reordering via parent subtasks array (move sub2 before sub1)
+	// 6. Test subcard reordering via parent subcards array (move sub2 before sub1)
 	reorderParentPayload := map[string]any{
-		"subtasks": []model.SubtaskRef{
+		"subcards": []model.SubcardRef{
 			{ID: createdSub2.ID, Completed: true},
 			{ID: createdSub1.ID, Completed: false},
 		},
@@ -520,7 +520,7 @@ func TestSubtasksAPI(t *testing.T) {
 	reorderBytes, _ := json.Marshal(reorderParentPayload)
 	reqReorder := httptest.NewRequest(
 		"PUT",
-		"/api/tasks/"+parentTask.ID,
+		"/api/cards/"+parentCard.ID,
 		bytes.NewReader(reorderBytes),
 	)
 	wReorder := httptest.NewRecorder()
@@ -530,22 +530,22 @@ func TestSubtasksAPI(t *testing.T) {
 		t.Fatalf("expected 200 OK for reorder, got %d", wReorder.Code)
 	}
 
-	subtasksAfter, _ := store.GetSubtasksByParentID(parentTask.ID)
-	if len(subtasksAfter) != 2 || subtasksAfter[0].ID != createdSub2.ID {
+	subcardsAfter, _ := store.GetSubcardsByParentID(parentCard.ID)
+	if len(subcardsAfter) != 2 || subcardsAfter[0].ID != createdSub2.ID {
 		t.Errorf(
-			"expected subtask %s to be first after reordering, got %s",
+			"expected subcard %s to be first after reordering, got %s",
 			createdSub2.ID,
-			subtasksAfter[0].ID,
+			subcardsAfter[0].ID,
 		)
 	}
 
 	// 7. Test parent validation: create with invalid parent returns 400
 	invalidCreatePayload := map[string]any{
 		"parent_id": "non-existent-parent",
-		"title":     "Invalid Subtask",
+		"title":     "Invalid Subcard",
 	}
 	icBytes, _ := json.Marshal(invalidCreatePayload)
-	reqInvalidCreate := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(icBytes))
+	reqInvalidCreate := httptest.NewRequest("POST", "/api/cards", bytes.NewReader(icBytes))
 	wInvalidCreate := httptest.NewRecorder()
 	mux.ServeHTTP(wInvalidCreate, reqInvalidCreate)
 	if wInvalidCreate.Code != http.StatusBadRequest {
@@ -554,12 +554,12 @@ func TestSubtasksAPI(t *testing.T) {
 
 	// 8. Test parent validation: update parent to self returns 400
 	selfParentPayload := map[string]any{
-		"parent_id": parentTask.ID,
+		"parent_id": parentCard.ID,
 	}
 	spBytes, _ := json.Marshal(selfParentPayload)
 	reqSelfParent := httptest.NewRequest(
 		"PUT",
-		"/api/tasks/"+parentTask.ID,
+		"/api/cards/"+parentCard.ID,
 		bytes.NewReader(spBytes),
 	)
 	wSelfParent := httptest.NewRecorder()
@@ -568,51 +568,51 @@ func TestSubtasksAPI(t *testing.T) {
 		t.Errorf("expected 400 Bad Request for self-parent update, got %d", wSelfParent.Code)
 	}
 
-	// 9. Test linking existing card as subtask to parent with existing subtasks
+	// 9. Test linking existing card as subcard to parent with existing subcards
 	standalonePayload := map[string]any{
 		"title":     "Standalone Card",
 		"column_id": "col-todo",
 	}
 	stBytes, _ := json.Marshal(standalonePayload)
-	reqSt := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(stBytes))
+	reqSt := httptest.NewRequest("POST", "/api/cards", bytes.NewReader(stBytes))
 	wSt := httptest.NewRecorder()
 	mux.ServeHTTP(wSt, reqSt)
 	if wSt.Code != http.StatusCreated {
 		t.Fatalf("expected 201 Created for standalone card, got %d", wSt.Code)
 	}
-	var standaloneCard model.Task
+	var standaloneCard model.Card
 	_ = json.NewDecoder(wSt.Body).Decode(&standaloneCard)
 
-	// Update standalone card to link it as subtask of parentTask (which already has sub1 and sub2)
+	// Update standalone card to link it as subcard of parentCard (which already has sub1 and sub2)
 	linkPayload := map[string]any{
-		"parent_id": parentTask.ID,
+		"parent_id": parentCard.ID,
 	}
 	lpBytes, _ := json.Marshal(linkPayload)
-	reqLink := httptest.NewRequest("PUT", "/api/tasks/"+standaloneCard.ID, bytes.NewReader(lpBytes))
+	reqLink := httptest.NewRequest("PUT", "/api/cards/"+standaloneCard.ID, bytes.NewReader(lpBytes))
 	wLink := httptest.NewRecorder()
 	mux.ServeHTTP(wLink, reqLink)
 	if wLink.Code != http.StatusOK {
-		t.Fatalf("expected 200 OK for linking subtask, got %d", wLink.Code)
+		t.Fatalf("expected 200 OK for linking subcard, got %d", wLink.Code)
 	}
 
-	// Verify parent task now has 3 subtasks
-	reqGetParent := httptest.NewRequest("GET", "/api/tasks/"+parentTask.ID, nil)
+	// Verify parent card now has 3 subcards
+	reqGetParent := httptest.NewRequest("GET", "/api/cards/"+parentCard.ID, nil)
 	wGetParent := httptest.NewRecorder()
 	mux.ServeHTTP(wGetParent, reqGetParent)
 	if wGetParent.Code != http.StatusOK {
 		t.Fatalf("expected 200 OK, got %d", wGetParent.Code)
 	}
-	var loadedParent model.Task
+	var loadedParent model.Card
 	_ = json.NewDecoder(wGetParent.Body).Decode(&loadedParent)
-	if loadedParent.SubtasksCount != 3 {
+	if loadedParent.SubcardsCount != 3 {
 		t.Errorf(
-			"expected 3 subtasks on parent after linking existing card, got %d",
-			loadedParent.SubtasksCount,
+			"expected 3 subcards on parent after linking existing card, got %d",
+			loadedParent.SubcardsCount,
 		)
 	}
 }
 
-func TestMoveTaskToTopOfAnotherColumnAndRebalance(t *testing.T) {
+func TestMoveCardToTopOfAnotherColumnAndRebalance(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
@@ -628,48 +628,48 @@ func TestMoveTaskToTopOfAnotherColumnAndRebalance(t *testing.T) {
 
 	// Reproduce legacy Done column ranks that previously broke head insertion:
 	// 0|a, 0|aa, 0|aam, 0|aam, 0|b
-	done1 := &model.Task{Title: "Done 1", ColumnID: "col-done", Rank: "0|a", Content: "Body Done 1"}
-	done2 := &model.Task{
+	done1 := &model.Card{Title: "Done 1", ColumnID: "col-done", Rank: "0|a", Content: "Body Done 1"}
+	done2 := &model.Card{
 		Title:    "Done 2",
 		ColumnID: "col-done",
 		Rank:     "0|aa",
 		Content:  "Body Done 2",
 	}
-	done3 := &model.Task{
+	done3 := &model.Card{
 		Title:    "Done 3",
 		ColumnID: "col-done",
 		Rank:     "0|aam",
 		Content:  "Body Done 3",
 	}
-	done4 := &model.Task{
+	done4 := &model.Card{
 		Title:    "Done 4",
 		ColumnID: "col-done",
 		Rank:     "0|aam",
 		Content:  "Body Done 4",
 	}
-	done5 := &model.Task{Title: "Done 5", ColumnID: "col-done", Rank: "0|b", Content: "Body Done 5"}
-	moving1 := &model.Task{
+	done5 := &model.Card{Title: "Done 5", ColumnID: "col-done", Rank: "0|b", Content: "Body Done 5"}
+	moving1 := &model.Card{
 		Title:    "Moving 1",
 		ColumnID: "col-in-progress",
 		Rank:     "0|m",
 		Content:  "Body Moving 1",
 	}
-	moving2 := &model.Task{
+	moving2 := &model.Card{
 		Title:    "Moving 2",
 		ColumnID: "col-in-progress",
 		Rank:     "0|n",
 		Content:  "Body Moving 2",
 	}
-	moving3 := &model.Task{
+	moving3 := &model.Card{
 		Title:    "Moving 3",
 		ColumnID: "col-todo",
 		Rank:     "0|m",
 		Content:  "Body Moving 3",
 	}
 
-	for _, task := range []*model.Task{done1, done2, done3, done4, done5, moving1, moving2, moving3} {
-		if err := store.SaveTask(task); err != nil {
-			t.Fatalf("failed to save task %s: %v", task.Title, err)
+	for _, card := range []*model.Card{done1, done2, done3, done4, done5, moving1, moving2, moving3} {
+		if err := store.SaveCard(card); err != nil {
+			t.Fatalf("failed to save card %s: %v", card.Title, err)
 		}
 	}
 
@@ -678,49 +678,49 @@ func TestMoveTaskToTopOfAnotherColumnAndRebalance(t *testing.T) {
 	server.RegisterRoutes(mux)
 
 	getDoneIDs := func() []string {
-		req := httptest.NewRequest("GET", "/api/tasks", nil)
+		req := httptest.NewRequest("GET", "/api/cards", nil)
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
 		if w.Code != http.StatusOK {
-			t.Fatalf("GET /api/tasks failed with %d", w.Code)
+			t.Fatalf("GET /api/cards failed with %d", w.Code)
 		}
-		var all []*model.Task
+		var all []*model.Card
 		if err := json.NewDecoder(w.Body).Decode(&all); err != nil {
-			t.Fatalf("failed to decode tasks: %v", err)
+			t.Fatalf("failed to decode cards: %v", err)
 		}
 		var ids []string
-		for _, task := range all {
-			if task.ColumnID == "col-done" {
-				ids = append(ids, task.ID)
+		for _, card := range all {
+			if card.ColumnID == "col-done" {
+				ids = append(ids, card.ID)
 			}
 		}
 		return ids
 	}
 
-	moveTask := func(taskID, columnID, prevID, nextID string) {
+	moveCard := func(cardID, columnID, prevID, nextID string) {
 		payload := map[string]any{
 			"column_id": columnID,
 			"prev_id":   prevID,
 			"next_id":   nextID,
 		}
 		body, _ := json.Marshal(payload)
-		req := httptest.NewRequest("PUT", "/api/tasks/"+taskID, bytes.NewReader(body))
+		req := httptest.NewRequest("PUT", "/api/cards/"+cardID, bytes.NewReader(body))
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
 		if w.Code != http.StatusOK {
-			t.Fatalf("PUT /api/tasks/%s failed with %d: %s", taskID, w.Code, w.Body.String())
+			t.Fatalf("PUT /api/cards/%s failed with %d: %s", cardID, w.Code, w.Body.String())
 		}
 	}
 
 	// 1. Move moving1 from another column to the top of col-done (before 0|a)
-	moveTask(moving1.ID, "col-done", "", done1.ID)
+	moveCard(moving1.ID, "col-done", "", done1.ID)
 	ids := getDoneIDs()
 	if len(ids) != 6 || ids[0] != moving1.ID || ids[1] != done1.ID {
 		t.Fatalf("expected moving1 at index 0 before done1, got %v", ids)
 	}
 
 	// 2. Move moving2 between done1 (0|a) and done2 (0|aa)
-	moveTask(moving2.ID, "col-done", done1.ID, done2.ID)
+	moveCard(moving2.ID, "col-done", done1.ID, done2.ID)
 	ids = getDoneIDs()
 	if len(ids) != 7 || ids[0] != moving1.ID || ids[1] != done1.ID || ids[2] != moving2.ID ||
 		ids[3] != done2.ID {
@@ -743,7 +743,7 @@ func TestMoveTaskToTopOfAnotherColumnAndRebalance(t *testing.T) {
 	}
 
 	done2UpdatedBefore := done2.UpdatedAt
-	moveTask(moving3.ID, "col-done", dupFirstID, dupSecondID)
+	moveCard(moving3.ID, "col-done", dupFirstID, dupSecondID)
 	ids = getDoneIDs()
 	expectedOrder := []string{
 		moving1.ID,
@@ -756,7 +756,7 @@ func TestMoveTaskToTopOfAnotherColumnAndRebalance(t *testing.T) {
 		done5.ID,
 	}
 	if len(ids) != len(expectedOrder) {
-		t.Fatalf("expected %d done tasks, got %d (%v)", len(expectedOrder), len(ids), ids)
+		t.Fatalf("expected %d done cards, got %d (%v)", len(expectedOrder), len(ids), ids)
 	}
 	for i := range expectedOrder {
 		if ids[i] != expectedOrder[i] {
@@ -770,15 +770,15 @@ func TestMoveTaskToTopOfAnotherColumnAndRebalance(t *testing.T) {
 		}
 	}
 
-	// Verify rebalance preserved Markdown body content and UpdatedAt of untouched tasks
-	allFromDisk, err := store.GetAllTasks()
+	// Verify rebalance preserved Markdown body content and UpdatedAt of untouched cards
+	allFromDisk, err := store.GetAllCards()
 	if err != nil {
-		t.Fatalf("GetAllTasks failed: %v", err)
+		t.Fatalf("GetAllCards failed: %v", err)
 	}
-	var diskDone2 *model.Task
-	for _, task := range allFromDisk {
-		if task.ID == done2.ID {
-			diskDone2 = task
+	var diskDone2 *model.Card
+	for _, card := range allFromDisk {
+		if card.ID == done2.ID {
+			diskDone2 = card
 			break
 		}
 	}
@@ -797,34 +797,34 @@ func TestMoveTaskToTopOfAnotherColumnAndRebalance(t *testing.T) {
 	}
 }
 
-func TestMoveTaskBeforeMinRankRebalances(t *testing.T) {
+func TestMoveCardBeforeMinRankRebalances(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)
 	}
 
-	minTask := &model.Task{
+	minCard := &model.Card{
 		Title:    "At Min",
 		ColumnID: "col-done",
 		Rank:     "0|0",
 		Content:  "Min content",
 	}
-	secondTask := &model.Task{
+	secondCard := &model.Card{
 		Title:    "Second",
 		ColumnID: "col-done",
 		Rank:     "0|a",
 		Content:  "Second content",
 	}
-	incoming := &model.Task{
+	incoming := &model.Card{
 		Title:    "Incoming",
 		ColumnID: "col-todo",
 		Rank:     "0|m",
 		Content:  "Incoming content",
 	}
-	for _, task := range []*model.Task{minTask, secondTask, incoming} {
-		if err := store.SaveTask(task); err != nil {
-			t.Fatalf("failed to save task: %v", err)
+	for _, card := range []*model.Card{minCard, secondCard, incoming} {
+		if err := store.SaveCard(card); err != nil {
+			t.Fatalf("failed to save card: %v", err)
 		}
 	}
 
@@ -835,29 +835,29 @@ func TestMoveTaskBeforeMinRankRebalances(t *testing.T) {
 	body, _ := json.Marshal(map[string]any{
 		"column_id": "col-done",
 		"prev_id":   "",
-		"next_id":   minTask.ID,
+		"next_id":   minCard.ID,
 	})
-	req := httptest.NewRequest("PUT", "/api/tasks/"+incoming.ID, bytes.NewReader(body))
+	req := httptest.NewRequest("PUT", "/api/cards/"+incoming.ID, bytes.NewReader(body))
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("PUT failed with %d: %s", w.Code, w.Body.String())
 	}
 
-	doneTasks, err := store.GetTasksByColumnID("col-done")
+	doneCards, err := store.GetCardsByColumnID("col-done")
 	if err != nil {
-		t.Fatalf("GetTasksByColumnID failed: %v", err)
+		t.Fatalf("GetCardsByColumnID failed: %v", err)
 	}
-	if len(doneTasks) != 3 {
-		t.Fatalf("expected 3 tasks in col-done, got %d", len(doneTasks))
+	if len(doneCards) != 3 {
+		t.Fatalf("expected 3 cards in col-done, got %d", len(doneCards))
 	}
-	if doneTasks[0].ID != incoming.ID || doneTasks[1].ID != minTask.ID ||
-		doneTasks[2].ID != secondTask.ID {
+	if doneCards[0].ID != incoming.ID || doneCards[1].ID != minCard.ID ||
+		doneCards[2].ID != secondCard.ID {
 		t.Fatalf(
 			"unexpected order after rebalance before 0|0: %v, %v, %v",
-			doneTasks[0].ID,
-			doneTasks[1].ID,
-			doneTasks[2].ID,
+			doneCards[0].ID,
+			doneCards[1].ID,
+			doneCards[2].ID,
 		)
 	}
 }
@@ -876,15 +876,15 @@ func TestRebuildCacheRebalancesAllRanks(t *testing.T) {
 	defer func() { _ = sqliteCache.Close() }()
 	store.SetCache(sqliteCache)
 
-	t1 := &model.Task{Title: "D1", ColumnID: "col-done", Rank: "0|a", Content: "Content D1"}
-	t2 := &model.Task{Title: "D2", ColumnID: "col-done", Rank: "0|aa", Content: "Content D2"}
-	t3 := &model.Task{Title: "D3", ColumnID: "col-done", Rank: "0|aam", Content: "Content D3"}
-	t4 := &model.Task{Title: "D4", ColumnID: "col-done", Rank: "0|aam", Content: "Content D4"}
-	t5 := &model.Task{Title: "T1", ColumnID: "col-todo", Rank: "0|lum", Content: "Content T1"}
+	t1 := &model.Card{Title: "D1", ColumnID: "col-done", Rank: "0|a", Content: "Content D1"}
+	t2 := &model.Card{Title: "D2", ColumnID: "col-done", Rank: "0|aa", Content: "Content D2"}
+	t3 := &model.Card{Title: "D3", ColumnID: "col-done", Rank: "0|aam", Content: "Content D3"}
+	t4 := &model.Card{Title: "D4", ColumnID: "col-done", Rank: "0|aam", Content: "Content D4"}
+	t5 := &model.Card{Title: "T1", ColumnID: "col-todo", Rank: "0|lum", Content: "Content T1"}
 
-	for _, task := range []*model.Task{t1, t2, t3, t4, t5} {
-		if err := store.SaveTask(task); err != nil {
-			t.Fatalf("failed to save task %s: %v", task.Title, err)
+	for _, card := range []*model.Card{t1, t2, t3, t4, t5} {
+		if err := store.SaveCard(card); err != nil {
+			t.Fatalf("failed to save card %s: %v", card.Title, err)
 		}
 	}
 	t1UpdatedBefore := t1.UpdatedAt
@@ -900,47 +900,47 @@ func TestRebuildCacheRebalancesAllRanks(t *testing.T) {
 		t.Fatalf("POST /api/rebuild failed with %d: %s", w.Code, w.Body.String())
 	}
 
-	doneTasks, err := store.GetTasksByColumnID("col-done")
+	doneCards, err := store.GetCardsByColumnID("col-done")
 	if err != nil {
-		t.Fatalf("GetTasksByColumnID failed: %v", err)
+		t.Fatalf("GetCardsByColumnID failed: %v", err)
 	}
-	if len(doneTasks) != 4 {
-		t.Fatalf("expected 4 tasks in col-done, got %d", len(doneTasks))
+	if len(doneCards) != 4 {
+		t.Fatalf("expected 4 cards in col-done, got %d", len(doneCards))
 	}
 
 	// Verify all ranks are strictly increasing, unique, and 6-char fixed-width Base36 ("0|xxxxxx")
-	for i, task := range doneTasks {
-		if len(task.Rank) != 8 || !strings.HasPrefix(task.Rank, "0|") {
-			t.Errorf("task[%d] expected 6-char base36 rank with 0| prefix, got %q", i, task.Rank)
+	for i, card := range doneCards {
+		if len(card.Rank) != 8 || !strings.HasPrefix(card.Rank, "0|") {
+			t.Errorf("card[%d] expected 6-char base36 rank with 0| prefix, got %q", i, card.Rank)
 		}
-		if i > 0 && doneTasks[i-1].Rank >= task.Rank {
+		if i > 0 && doneCards[i-1].Rank >= card.Rank {
 			t.Errorf(
 				"expected strictly ascending ranks, got %q >= %q",
-				doneTasks[i-1].Rank,
-				task.Rank,
+				doneCards[i-1].Rank,
+				card.Rank,
 			)
 		}
 	}
 
 	// Verify original order for distinct ranks (t1, t2 before t3/t4)
-	if doneTasks[0].ID != t1.ID || doneTasks[1].ID != t2.ID {
-		t.Fatalf("expected t1, t2 at head, got %s, %s", doneTasks[0].ID, doneTasks[1].ID)
+	if doneCards[0].ID != t1.ID || doneCards[1].ID != t2.ID {
+		t.Fatalf("expected t1, t2 at head, got %s, %s", doneCards[0].ID, doneCards[1].ID)
 	}
 
 	// Verify Markdown body and UpdatedAt were preserved on disk
-	allDisk, err := store.GetAllTasks()
+	allDisk, err := store.GetAllCards()
 	if err != nil {
-		t.Fatalf("GetAllTasks failed: %v", err)
+		t.Fatalf("GetAllCards failed: %v", err)
 	}
-	for _, task := range allDisk {
-		if task.ID == t1.ID {
-			if task.Content != "Content D1" {
-				t.Errorf("expected Content D1 preserved, got %q", task.Content)
+	for _, card := range allDisk {
+		if card.ID == t1.ID {
+			if card.Content != "Content D1" {
+				t.Errorf("expected Content D1 preserved, got %q", card.Content)
 			}
-			if !task.UpdatedAt.Equal(t1UpdatedBefore) {
+			if !card.UpdatedAt.Equal(t1UpdatedBefore) {
 				t.Errorf(
 					"expected UpdatedAt preserved (%v vs %v)",
-					task.UpdatedAt,
+					card.UpdatedAt,
 					t1UpdatedBefore,
 				)
 			}
@@ -951,18 +951,18 @@ func TestRebuildCacheRebalancesAllRanks(t *testing.T) {
 	moveBody, _ := json.Marshal(map[string]any{
 		"column_id": "col-done",
 		"prev_id":   "",
-		"next_id":   doneTasks[0].ID,
+		"next_id":   doneCards[0].ID,
 	})
-	moveReq := httptest.NewRequest("PUT", "/api/tasks/"+t5.ID, bytes.NewReader(moveBody))
+	moveReq := httptest.NewRequest("PUT", "/api/cards/"+t5.ID, bytes.NewReader(moveBody))
 	moveW := httptest.NewRecorder()
 	mux.ServeHTTP(moveW, moveReq)
 	if moveW.Code != http.StatusOK {
 		t.Fatalf("PUT move failed with %d: %s", moveW.Code, moveW.Body.String())
 	}
 
-	afterMove, err := store.GetTasksByColumnID("col-done")
+	afterMove, err := store.GetCardsByColumnID("col-done")
 	if err != nil {
-		t.Fatalf("GetTasksByColumnID after move failed: %v", err)
+		t.Fatalf("GetCardsByColumnID after move failed: %v", err)
 	}
 	if len(afterMove) != 5 || afterMove[0].ID != t5.ID || afterMove[1].ID != t1.ID {
 		t.Fatalf("expected t5 at index 0 before t1, got %v", afterMove)
@@ -1044,7 +1044,7 @@ func TestCustomFieldsReorderPersistence(t *testing.T) {
 		}
 	}
 
-	// 2. Create task with 3 custom fields, then reorder them via PUT /api/tasks/{id}
+	// 2. Create card with 3 custom fields, then reorder them via PUT /api/cards/{id}
 	initialFields := []model.CustomFieldValue{
 		{ID: "cf-1", Name: "Priority", Type: model.FieldTypeText, Value: "High", Enabled: true},
 		{ID: "cf-2", Name: "Assignee", Type: model.FieldTypeText, Value: "Alice", Enabled: true},
@@ -1057,19 +1057,19 @@ func TestCustomFieldsReorderPersistence(t *testing.T) {
 		},
 	}
 	createPayload, _ := json.Marshal(map[string]any{
-		"title":         "Reorder Fields Task",
+		"title":         "Reorder Fields Card",
 		"column_id":     "col-todo",
 		"custom_fields": initialFields,
 	})
-	reqCreate := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(createPayload))
+	reqCreate := httptest.NewRequest("POST", "/api/cards", bytes.NewReader(createPayload))
 	wCreate := httptest.NewRecorder()
 	mux.ServeHTTP(wCreate, reqCreate)
 	if wCreate.Code != http.StatusCreated {
-		t.Fatalf("expected 201 POST /api/tasks, got %d", wCreate.Code)
+		t.Fatalf("expected 201 POST /api/cards, got %d", wCreate.Code)
 	}
-	var createdTask model.Task
-	if err := json.NewDecoder(wCreate.Body).Decode(&createdTask); err != nil {
-		t.Fatalf("failed to decode created task: %v", err)
+	var createdCard model.Card
+	if err := json.NewDecoder(wCreate.Body).Decode(&createdCard); err != nil {
+		t.Fatalf("failed to decode created card: %v", err)
 	}
 
 	reorderedFields := []model.CustomFieldValue{
@@ -1082,90 +1082,90 @@ func TestCustomFieldsReorderPersistence(t *testing.T) {
 	})
 	reqUpdate := httptest.NewRequest(
 		"PUT",
-		"/api/tasks/"+createdTask.ID,
+		"/api/cards/"+createdCard.ID,
 		bytes.NewReader(updatePayload),
 	)
 	wUpdate := httptest.NewRecorder()
 	mux.ServeHTTP(wUpdate, reqUpdate)
 	if wUpdate.Code != http.StatusOK {
-		t.Fatalf("expected 200 PUT /api/tasks/{id}, got %d", wUpdate.Code)
+		t.Fatalf("expected 200 PUT /api/cards/{id}, got %d", wUpdate.Code)
 	}
 
 	expectedFieldOrder := []string{"cf-3", "cf-1", "cf-2"}
 
-	// Verify via GET /api/tasks/{id} (SQLite cache)
-	reqGetOne := httptest.NewRequest("GET", "/api/tasks/"+createdTask.ID, nil)
+	// Verify via GET /api/cards/{id} (SQLite cache)
+	reqGetOne := httptest.NewRequest("GET", "/api/cards/"+createdCard.ID, nil)
 	wGetOne := httptest.NewRecorder()
 	mux.ServeHTTP(wGetOne, reqGetOne)
-	var loadedTask model.Task
-	if err := json.NewDecoder(wGetOne.Body).Decode(&loadedTask); err != nil {
-		t.Fatalf("failed to decode task: %v", err)
+	var loadedCard model.Card
+	if err := json.NewDecoder(wGetOne.Body).Decode(&loadedCard); err != nil {
+		t.Fatalf("failed to decode card: %v", err)
 	}
-	if len(loadedTask.CustomFields) != len(expectedFieldOrder) {
+	if len(loadedCard.CustomFields) != len(expectedFieldOrder) {
 		t.Fatalf(
-			"expected %d task custom fields, got %d",
+			"expected %d card custom fields, got %d",
 			len(expectedFieldOrder),
-			len(loadedTask.CustomFields),
+			len(loadedCard.CustomFields),
 		)
 	}
 	for i, wantID := range expectedFieldOrder {
-		if loadedTask.CustomFields[i].ID != wantID {
+		if loadedCard.CustomFields[i].ID != wantID {
 			t.Errorf(
-				"GET /api/tasks/{id} custom_fields[%d]: want %q, got %q",
+				"GET /api/cards/{id} custom_fields[%d]: want %q, got %q",
 				i,
 				wantID,
-				loadedTask.CustomFields[i].ID,
+				loadedCard.CustomFields[i].ID,
 			)
 		}
 	}
 
-	// Verify via GET /api/tasks (board list)
-	reqGetAll := httptest.NewRequest("GET", "/api/tasks", nil)
+	// Verify via GET /api/cards (board list)
+	reqGetAll := httptest.NewRequest("GET", "/api/cards", nil)
 	wGetAll := httptest.NewRecorder()
 	mux.ServeHTTP(wGetAll, reqGetAll)
-	var listTasks []*model.Task
-	if err := json.NewDecoder(wGetAll.Body).Decode(&listTasks); err != nil {
-		t.Fatalf("failed to decode task list: %v", err)
+	var listCards []*model.Card
+	if err := json.NewDecoder(wGetAll.Body).Decode(&listCards); err != nil {
+		t.Fatalf("failed to decode card list: %v", err)
 	}
-	if len(listTasks) != 1 || len(listTasks[0].CustomFields) != len(expectedFieldOrder) {
+	if len(listCards) != 1 || len(listCards[0].CustomFields) != len(expectedFieldOrder) {
 		t.Fatalf(
-			"expected 1 task with %d custom fields, got %+v",
+			"expected 1 card with %d custom fields, got %+v",
 			len(expectedFieldOrder),
-			listTasks,
+			listCards,
 		)
 	}
 	for i, wantID := range expectedFieldOrder {
-		if listTasks[0].CustomFields[i].ID != wantID {
+		if listCards[0].CustomFields[i].ID != wantID {
 			t.Errorf(
-				"GET /api/tasks custom_fields[%d]: want %q, got %q",
+				"GET /api/cards custom_fields[%d]: want %q, got %q",
 				i,
 				wantID,
-				listTasks[0].CustomFields[i].ID,
+				listCards[0].CustomFields[i].ID,
 			)
 		}
 	}
 
 	// Verify directly from Markdown file on disk
-	diskTasks, err := store.GetAllTasks()
+	diskCards, err := store.GetAllCards()
 	if err != nil {
-		t.Fatalf("GetAllTasks failed: %v", err)
+		t.Fatalf("GetAllCards failed: %v", err)
 	}
-	if len(diskTasks) != 1 || len(diskTasks[0].CustomFields) != len(expectedFieldOrder) {
-		t.Fatalf("expected 1 disk task with %d custom fields", len(expectedFieldOrder))
+	if len(diskCards) != 1 || len(diskCards[0].CustomFields) != len(expectedFieldOrder) {
+		t.Fatalf("expected 1 disk card with %d custom fields", len(expectedFieldOrder))
 	}
 	for i, wantID := range expectedFieldOrder {
-		if diskTasks[0].CustomFields[i].ID != wantID {
+		if diskCards[0].CustomFields[i].ID != wantID {
 			t.Errorf(
 				"disk custom_fields[%d]: want %q, got %q",
 				i,
 				wantID,
-				diskTasks[0].CustomFields[i].ID,
+				diskCards[0].CustomFields[i].ID,
 			)
 		}
 	}
 }
 
-func TestGetTasksSearchCustomFields(t *testing.T) {
+func TestGetCardsSearchCustomFields(t *testing.T) {
 	runSearchCases := func(t *testing.T, mode string) {
 		t.Helper()
 		tempDir := t.TempDir()
@@ -1188,8 +1188,8 @@ func TestGetTasksSearchCustomFields(t *testing.T) {
 			engine = search.NewEngine(nil)
 		}
 
-		parentTask := &model.Task{
-			Title:    "親タスク",
+		parentCard := &model.Card{
+			Title:    "親カード",
 			ColumnID: "col-todo",
 			Rank:     "0|a",
 			CustomFields: []model.CustomFieldValue{
@@ -1213,13 +1213,13 @@ func TestGetTasksSearchCustomFields(t *testing.T) {
 				},
 			},
 		}
-		if err := store.SaveTask(parentTask); err != nil {
-			t.Fatalf("failed to save parentTask: %v", err)
+		if err := store.SaveCard(parentCard); err != nil {
+			t.Fatalf("failed to save parentCard: %v", err)
 		}
 
-		subTask := &model.Task{
-			ParentID: parentTask.ID,
-			Title:    "子タスク",
+		subCard := &model.Card{
+			ParentID: parentCard.ID,
+			Title:    "子カード",
 			ColumnID: "col-todo",
 			Rank:     "0|b",
 			CustomFields: []model.CustomFieldValue{
@@ -1227,21 +1227,21 @@ func TestGetTasksSearchCustomFields(t *testing.T) {
 					ID:      "cf-sub-link",
 					Name:    "仕様書",
 					Type:    model.FieldTypeLink,
-					Value:   "https://example.com/subtask-spec",
+					Value:   "https://example.com/subcard-spec",
 					Enabled: true,
 				},
 			},
 		}
-		if err := store.SaveTask(subTask); err != nil {
-			t.Fatalf("failed to save subTask: %v", err)
+		if err := store.SaveCard(subCard); err != nil {
+			t.Fatalf("failed to save subCard: %v", err)
 		}
-		parentTask.Subtasks = []model.SubtaskRef{{ID: subTask.ID, Completed: false}}
-		if err := store.SaveTask(parentTask); err != nil {
-			t.Fatalf("failed to update parentTask subtasks: %v", err)
+		parentCard.Subcards = []model.SubcardRef{{ID: subCard.ID, Completed: false}}
+		if err := store.SaveCard(parentCard); err != nil {
+			t.Fatalf("failed to update parentCard subcards: %v", err)
 		}
 
-		otherTask := &model.Task{
-			Title:    "別タスク",
+		otherCard := &model.Card{
+			Title:    "別カード",
 			ColumnID: "col-in-progress",
 			Rank:     "0|c",
 			CustomFields: []model.CustomFieldValue{
@@ -1254,56 +1254,56 @@ func TestGetTasksSearchCustomFields(t *testing.T) {
 				},
 			},
 		}
-		if err := store.SaveTask(otherTask); err != nil {
-			t.Fatalf("failed to save otherTask: %v", err)
+		if err := store.SaveCard(otherCard); err != nil {
+			t.Fatalf("failed to save otherCard: %v", err)
 		}
 
 		server := NewServer(store, engine)
 		mux := http.NewServeMux()
 		server.RegisterRoutes(mux)
 
-		queryTasks := func(q string) []*model.Task {
-			req := httptest.NewRequest("GET", "/api/tasks?q="+url.QueryEscape(q), nil)
+		queryCards := func(q string) []*model.Card {
+			req := httptest.NewRequest("GET", "/api/cards?q="+url.QueryEscape(q), nil)
 			w := httptest.NewRecorder()
 			mux.ServeHTTP(w, req)
 			if w.Code != http.StatusOK {
-				t.Fatalf("GET /api/tasks?q=%s returned %d", q, w.Code)
+				t.Fatalf("GET /api/cards?q=%s returned %d", q, w.Code)
 			}
-			var tasks []*model.Task
-			if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
-				t.Fatalf("failed to decode tasks for query %q: %v", q, err)
+			var cards []*model.Card
+			if err := json.NewDecoder(w.Body).Decode(&cards); err != nil {
+				t.Fatalf("failed to decode cards for query %q: %v", q, err)
 			}
-			return tasks
+			return cards
 		}
 
-		// 1. Short dropdown value matches parentTask
-		resHigh := queryTasks("高")
-		if len(resHigh) != 1 || resHigh[0].ID != parentTask.ID {
-			t.Errorf("query '高': expected parentTask, got %+v", resHigh)
+		// 1. Short dropdown value matches parentCard
+		resHigh := queryCards("高")
+		if len(resHigh) != 1 || resHigh[0].ID != parentCard.ID {
+			t.Errorf("query '高': expected parentCard, got %+v", resHigh)
 		}
 
 		// 2. Unselected dropdown option does not match
-		resLow := queryTasks("低")
+		resLow := queryCards("低")
 		if len(resLow) != 0 {
-			t.Errorf("query '低': expected 0 tasks, got %+v", resLow)
+			t.Errorf("query '低': expected 0 cards, got %+v", resLow)
 		}
 
 		// 3. Disabled custom field does not match
-		resHidden := queryTasks("非表示テキスト")
+		resHidden := queryCards("非表示テキスト")
 		if len(resHidden) != 0 {
-			t.Errorf("query '非表示テキスト': expected 0 tasks, got %+v", resHidden)
+			t.Errorf("query '非表示テキスト': expected 0 cards, got %+v", resHidden)
 		}
 
-		// 4. Date custom field matches otherTask
-		resDate := queryTasks("2026-12-31")
-		if len(resDate) != 1 || resDate[0].ID != otherTask.ID {
-			t.Errorf("query '2026-12-31': expected otherTask, got %+v", resDate)
+		// 4. Date custom field matches otherCard
+		resDate := queryCards("2026-12-31")
+		if len(resDate) != 1 || resDate[0].ID != otherCard.ID {
+			t.Errorf("query '2026-12-31': expected otherCard, got %+v", resDate)
 		}
 
-		// 5. Subtask custom field match surfaces parentTask
-		resSub := queryTasks("subtask-spec")
-		if len(resSub) != 1 || resSub[0].ID != parentTask.ID {
-			t.Errorf("query 'subtask-spec': expected parentTask, got %+v", resSub)
+		// 5. Subcard custom field match surfaces parentCard
+		resSub := queryCards("subcard-spec")
+		if len(resSub) != 1 || resSub[0].ID != parentCard.ID {
+			t.Errorf("query 'subcard-spec': expected parentCard, got %+v", resSub)
 		}
 	}
 
@@ -1332,77 +1332,77 @@ func TestPartialUpdateWithCachePreservesContentAndWhitespaceSearch(t *testing.T)
 	defer func() { _ = sqliteCache.Close() }()
 	store.SetCache(sqliteCache)
 
-	task := &model.Task{
+	card := &model.Card{
 		Title:    "Keep Body Card",
 		ColumnID: "col-todo",
 		Rank:     "0|i0000i",
 		Content:  "## Body\nDo not erase this content on drag-and-drop!",
 	}
-	if err := store.SaveTask(task); err != nil {
-		t.Fatalf("failed to save task: %v", err)
+	if err := store.SaveCard(card); err != nil {
+		t.Fatalf("failed to save card: %v", err)
 	}
 
 	server := NewServer(store, search.NewEngine(sqliteCache))
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
 
-	// 1. GET /api/tasks/{id} must return full Content even with SQLite cache enabled
-	reqDetail := httptest.NewRequest("GET", "/api/tasks/"+task.ID, nil)
+	// 1. GET /api/cards/{id} must return full Content even with SQLite cache enabled
+	reqDetail := httptest.NewRequest("GET", "/api/cards/"+card.ID, nil)
 	wDetail := httptest.NewRecorder()
 	mux.ServeHTTP(wDetail, reqDetail)
 	if wDetail.Code != http.StatusOK {
-		t.Fatalf("GET /api/tasks/{id} failed with %d", wDetail.Code)
+		t.Fatalf("GET /api/cards/{id} failed with %d", wDetail.Code)
 	}
-	var detail model.Task
+	var detail model.Card
 	if err := json.NewDecoder(wDetail.Body).Decode(&detail); err != nil {
 		t.Fatalf("failed to decode detail: %v", err)
 	}
-	if detail.Content != task.Content {
+	if detail.Content != card.Content {
 		t.Fatalf(
-			"expected full content %q from GET /api/tasks/{id}, got %q",
-			task.Content,
+			"expected full content %q from GET /api/cards/{id}, got %q",
+			card.Content,
 			detail.Content,
 		)
 	}
 
-	// 2. PUT /api/tasks/{id} with only column_id (like card drag) must preserve Content on disk
+	// 2. PUT /api/cards/{id} with only column_id (like card drag) must preserve Content on disk
 	moveBody, _ := json.Marshal(map[string]any{"column_id": "col-done"})
-	reqMove := httptest.NewRequest("PUT", "/api/tasks/"+task.ID, bytes.NewReader(moveBody))
+	reqMove := httptest.NewRequest("PUT", "/api/cards/"+card.ID, bytes.NewReader(moveBody))
 	wMove := httptest.NewRecorder()
 	mux.ServeHTTP(wMove, reqMove)
 	if wMove.Code != http.StatusOK {
-		t.Fatalf("PUT /api/tasks/{id} failed with %d: %s", wMove.Code, wMove.Body.String())
+		t.Fatalf("PUT /api/cards/{id} failed with %d: %s", wMove.Code, wMove.Body.String())
 	}
 
-	reloaded, err := store.GetTaskByID(task.ID)
+	reloaded, err := store.GetCardByID(card.ID)
 	if err != nil {
-		t.Fatalf("GetTaskByID failed: %v", err)
+		t.Fatalf("GetCardByID failed: %v", err)
 	}
-	if reloaded.Content != task.Content {
+	if reloaded.Content != card.Content {
 		t.Fatalf(
 			"expected content preserved after column move: want %q, got %q",
-			task.Content,
+			card.Content,
 			reloaded.Content,
 		)
 	}
 
-	// 3. GET /api/tasks?q=%20%20%20 (whitespace only) must return all tasks
-	reqSpace := httptest.NewRequest("GET", "/api/tasks?q=%20%20%20", nil)
+	// 3. GET /api/cards?q=%20%20%20 (whitespace only) must return all cards
+	reqSpace := httptest.NewRequest("GET", "/api/cards?q=%20%20%20", nil)
 	wSpace := httptest.NewRecorder()
 	mux.ServeHTTP(wSpace, reqSpace)
 	if wSpace.Code != http.StatusOK {
-		t.Fatalf("GET /api/tasks?q=spaces failed with %d", wSpace.Code)
+		t.Fatalf("GET /api/cards?q=spaces failed with %d", wSpace.Code)
 	}
-	var spaceResults []*model.Task
+	var spaceResults []*model.Card
 	if err := json.NewDecoder(wSpace.Body).Decode(&spaceResults); err != nil {
-		t.Fatalf("failed to decode tasks: %v", err)
+		t.Fatalf("failed to decode cards: %v", err)
 	}
-	if len(spaceResults) != 1 || spaceResults[0].ID != task.ID {
-		t.Fatalf("expected whitespace-only query to return all tasks, got %+v", spaceResults)
+	if len(spaceResults) != 1 || spaceResults[0].ID != card.ID {
+		t.Fatalf("expected whitespace-only query to return all cards, got %+v", spaceResults)
 	}
 }
 
-func TestSubtaskEmptyColumnBehavior(t *testing.T) {
+func TestSubcardEmptyColumnBehavior(t *testing.T) {
 	tmpDir := t.TempDir()
 	store, err := markdown.NewStore(tmpDir)
 	if err != nil {
@@ -1413,95 +1413,95 @@ func TestSubtaskEmptyColumnBehavior(t *testing.T) {
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
 
-	// 1. Root task without column_id returns 400 Bad Request
+	// 1. Root card without column_id returns 400 Bad Request
 	rootNoColBody, _ := json.Marshal(map[string]any{"title": "No Column Root"})
-	reqRootNoCol := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(rootNoColBody))
+	reqRootNoCol := httptest.NewRequest("POST", "/api/cards", bytes.NewReader(rootNoColBody))
 	wRootNoCol := httptest.NewRecorder()
 	mux.ServeHTTP(wRootNoCol, reqRootNoCol)
 	if wRootNoCol.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 for root task without column_id, got %d", wRootNoCol.Code)
+		t.Fatalf("expected 400 for root card without column_id, got %d", wRootNoCol.Code)
 	}
 
-	// 2. Create parent task with explicit column_id
+	// 2. Create parent card with explicit column_id
 	parentBody, _ := json.Marshal(map[string]any{
 		"title":     "Parent Card",
 		"column_id": "col-todo",
 	})
-	reqParent := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(parentBody))
+	reqParent := httptest.NewRequest("POST", "/api/cards", bytes.NewReader(parentBody))
 	wParent := httptest.NewRecorder()
 	mux.ServeHTTP(wParent, reqParent)
 	if wParent.Code != http.StatusCreated {
 		t.Fatalf("expected 201 for parent, got %d", wParent.Code)
 	}
-	var parent model.Task
+	var parent model.Card
 	_ = json.NewDecoder(wParent.Body).Decode(&parent)
 
-	// 3. Create subtask without column_id -> succeeds with empty column_id
+	// 3. Create subcard without column_id -> succeeds with empty column_id
 	subBody, _ := json.Marshal(map[string]any{
 		"parent_id": parent.ID,
-		"title":     "UniqueEmptyColSubtask",
+		"title":     "UniqueEmptyColSubcard",
 	})
-	reqSub := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(subBody))
+	reqSub := httptest.NewRequest("POST", "/api/cards", bytes.NewReader(subBody))
 	wSub := httptest.NewRecorder()
 	mux.ServeHTTP(wSub, reqSub)
 	if wSub.Code != http.StatusCreated {
 		t.Fatalf(
-			"expected 201 for subtask without column_id, got %d: %s",
+			"expected 201 for subcard without column_id, got %d: %s",
 			wSub.Code,
 			wSub.Body.String(),
 		)
 	}
-	var sub model.Task
+	var sub model.Card
 	_ = json.NewDecoder(wSub.Body).Decode(&sub)
 	if sub.ColumnID != "" {
-		t.Fatalf("expected empty column_id for subtask, got %q", sub.ColumnID)
+		t.Fatalf("expected empty column_id for subcard, got %q", sub.ColumnID)
 	}
 
-	// 4. GET /api/tasks returns parent with subtask attached (and subtask not as root)
-	reqList := httptest.NewRequest("GET", "/api/tasks", nil)
+	// 4. GET /api/cards returns parent with subcard attached (and subcard not as root)
+	reqList := httptest.NewRequest("GET", "/api/cards", nil)
 	wList := httptest.NewRecorder()
 	mux.ServeHTTP(wList, reqList)
 	if wList.Code != http.StatusOK {
-		t.Fatalf("expected 200 GET /api/tasks, got %d", wList.Code)
+		t.Fatalf("expected 200 GET /api/cards, got %d", wList.Code)
 	}
-	var list []*model.Task
+	var list []*model.Card
 	_ = json.NewDecoder(wList.Body).Decode(&list)
-	if len(list) != 1 || list[0].ID != parent.ID || list[0].SubtasksCount != 1 {
-		t.Fatalf("unexpected task list: %+v", list)
+	if len(list) != 1 || list[0].ID != parent.ID || list[0].SubcardsCount != 1 {
+		t.Fatalf("unexpected card list: %+v", list)
 	}
 
-	// 5. Fallback search (no FTS) still finds parent via empty-column subtask title
-	reqSearch := httptest.NewRequest("GET", "/api/tasks?q=UniqueEmptyColSubtask", nil)
+	// 5. Fallback search (no FTS) still finds parent via empty-column subcard title
+	reqSearch := httptest.NewRequest("GET", "/api/cards?q=UniqueEmptyColSubcard", nil)
 	wSearch := httptest.NewRecorder()
 	mux.ServeHTTP(wSearch, reqSearch)
 	if wSearch.Code != http.StatusOK {
-		t.Fatalf("expected 200 GET /api/tasks?q=..., got %d", wSearch.Code)
+		t.Fatalf("expected 200 GET /api/cards?q=..., got %d", wSearch.Code)
 	}
-	var searchList []*model.Task
+	var searchList []*model.Card
 	_ = json.NewDecoder(wSearch.Body).Decode(&searchList)
 	if len(searchList) != 1 || searchList[0].ID != parent.ID {
-		t.Fatalf("expected search to match parent via empty-column subtask, got %+v", searchList)
+		t.Fatalf("expected search to match parent via empty-column subcard, got %+v", searchList)
 	}
 
-	// 6. Unlink subtask with explicit column_id -> appears on board as standalone card
+	// 6. Unlink subcard with explicit column_id -> appears on board as standalone card
 	unlinkBody, _ := json.Marshal(map[string]any{
 		"parent_id": "",
 		"column_id": "col-in-progress",
 	})
-	reqUnlink := httptest.NewRequest("PUT", "/api/tasks/"+sub.ID, bytes.NewReader(unlinkBody))
+	reqUnlink := httptest.NewRequest("PUT", "/api/cards/"+sub.ID, bytes.NewReader(unlinkBody))
 	wUnlink := httptest.NewRecorder()
 	mux.ServeHTTP(wUnlink, reqUnlink)
 	if wUnlink.Code != http.StatusOK {
 		t.Fatalf("expected 200 PUT unlink, got %d", wUnlink.Code)
 	}
 
-	reqListAfter := httptest.NewRequest("GET", "/api/tasks", nil)
+	reqListAfter := httptest.NewRequest("GET", "/api/cards", nil)
 	wListAfter := httptest.NewRecorder()
 	mux.ServeHTTP(wListAfter, reqListAfter)
-	var listAfter []*model.Task
+	var listAfter []*model.Card
 	_ = json.NewDecoder(wListAfter.Body).Decode(&listAfter)
 	if len(listAfter) != 2 {
-		t.Fatalf("expected 2 root tasks after unlink with column_id, got %d", len(listAfter))
+		t.Fatalf("expected 2 root cards after unlink with column_id, got %d", len(listAfter))
 	}
 }
 
@@ -1584,14 +1584,14 @@ func TestChecklistReorderPersistence(t *testing.T) {
 		}
 	}
 
-	// 2. Reorder checklist items on a task via PUT /api/tasks/{id}
+	// 2. Reorder checklist items on a card via PUT /api/cards/{id}
 	initialItems := []map[string]any{
 		{"id": "item-1", "text": "Spec", "completed": true},
 		{"id": "item-2", "text": "Code", "completed": false},
 		{"id": "item-3", "text": "Review", "completed": true},
 	}
 	createPayload, _ := json.Marshal(map[string]any{
-		"title":     "Checklist Reorder Task",
+		"title":     "Checklist Reorder Card",
 		"column_id": "col-todo",
 		"custom_fields": []model.CustomFieldValue{
 			{
@@ -1603,15 +1603,15 @@ func TestChecklistReorderPersistence(t *testing.T) {
 			},
 		},
 	})
-	reqCreate := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(createPayload))
+	reqCreate := httptest.NewRequest("POST", "/api/cards", bytes.NewReader(createPayload))
 	wCreate := httptest.NewRecorder()
 	mux.ServeHTTP(wCreate, reqCreate)
 	if wCreate.Code != http.StatusCreated {
-		t.Fatalf("expected 201 POST /api/tasks, got %d", wCreate.Code)
+		t.Fatalf("expected 201 POST /api/cards, got %d", wCreate.Code)
 	}
-	var createdTask model.Task
-	if err := json.NewDecoder(wCreate.Body).Decode(&createdTask); err != nil {
-		t.Fatalf("failed to decode created task: %v", err)
+	var createdCard model.Card
+	if err := json.NewDecoder(wCreate.Body).Decode(&createdCard); err != nil {
+		t.Fatalf("failed to decode created card: %v", err)
 	}
 
 	reorderedItems := []map[string]any{
@@ -1632,13 +1632,13 @@ func TestChecklistReorderPersistence(t *testing.T) {
 	})
 	reqUpdate := httptest.NewRequest(
 		"PUT",
-		"/api/tasks/"+createdTask.ID,
+		"/api/cards/"+createdCard.ID,
 		bytes.NewReader(updatePayload),
 	)
 	wUpdate := httptest.NewRecorder()
 	mux.ServeHTTP(wUpdate, reqUpdate)
 	if wUpdate.Code != http.StatusOK {
-		t.Fatalf("expected 200 PUT /api/tasks/{id}, got %d", wUpdate.Code)
+		t.Fatalf("expected 200 PUT /api/cards/{id}, got %d", wUpdate.Code)
 	}
 
 	assertChecklistOrder := func(source string, fields []model.CustomFieldValue) {
@@ -1678,41 +1678,41 @@ func TestChecklistReorderPersistence(t *testing.T) {
 		}
 	}
 
-	// Verify GET /api/tasks/{id} (SQLite cache)
-	reqGetOne := httptest.NewRequest("GET", "/api/tasks/"+createdTask.ID, nil)
+	// Verify GET /api/cards/{id} (SQLite cache)
+	reqGetOne := httptest.NewRequest("GET", "/api/cards/"+createdCard.ID, nil)
 	wGetOne := httptest.NewRecorder()
 	mux.ServeHTTP(wGetOne, reqGetOne)
-	var loadedTask model.Task
-	if err := json.NewDecoder(wGetOne.Body).Decode(&loadedTask); err != nil {
-		t.Fatalf("failed to decode task: %v", err)
+	var loadedCard model.Card
+	if err := json.NewDecoder(wGetOne.Body).Decode(&loadedCard); err != nil {
+		t.Fatalf("failed to decode card: %v", err)
 	}
-	assertChecklistOrder("GET /api/tasks/{id}", loadedTask.CustomFields)
+	assertChecklistOrder("GET /api/cards/{id}", loadedCard.CustomFields)
 
-	// Verify GET /api/tasks (board list)
-	reqGetAll := httptest.NewRequest("GET", "/api/tasks", nil)
+	// Verify GET /api/cards (board list)
+	reqGetAll := httptest.NewRequest("GET", "/api/cards", nil)
 	wGetAll := httptest.NewRecorder()
 	mux.ServeHTTP(wGetAll, reqGetAll)
-	var listTasks []*model.Task
-	if err := json.NewDecoder(wGetAll.Body).Decode(&listTasks); err != nil {
-		t.Fatalf("failed to decode task list: %v", err)
+	var listCards []*model.Card
+	if err := json.NewDecoder(wGetAll.Body).Decode(&listCards); err != nil {
+		t.Fatalf("failed to decode card list: %v", err)
 	}
-	if len(listTasks) != 1 {
-		t.Fatalf("expected 1 task in list, got %d", len(listTasks))
+	if len(listCards) != 1 {
+		t.Fatalf("expected 1 card in list, got %d", len(listCards))
 	}
-	assertChecklistOrder("GET /api/tasks", listTasks[0].CustomFields)
+	assertChecklistOrder("GET /api/cards", listCards[0].CustomFields)
 
 	// Verify directly from Markdown file on disk
-	diskTasks, err := store.GetAllTasks()
+	diskCards, err := store.GetAllCards()
 	if err != nil {
-		t.Fatalf("GetAllTasks failed: %v", err)
+		t.Fatalf("GetAllCards failed: %v", err)
 	}
-	if len(diskTasks) != 1 {
-		t.Fatalf("expected 1 disk task, got %d", len(diskTasks))
+	if len(diskCards) != 1 {
+		t.Fatalf("expected 1 disk card, got %d", len(diskCards))
 	}
-	assertChecklistOrder("disk", diskTasks[0].CustomFields)
+	assertChecklistOrder("disk", diskCards[0].CustomFields)
 }
 
-func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
+func TestDuplicateCardRootWithFieldsAndPosition(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
@@ -1725,7 +1725,7 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 	defer func() { _ = sqliteCache.Close() }()
 	store.SetCache(sqliteCache)
 
-	task1 := &model.Task{
+	card1 := &model.Card{
 		Title:    "First Card",
 		ColumnID: "col-todo",
 		Rank:     "0|i0000i",
@@ -1755,16 +1755,16 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 			},
 		},
 	}
-	task2 := &model.Task{
+	card2 := &model.Card{
 		Title:    "Second Card",
 		ColumnID: "col-todo",
 		Rank:     "0|i0010i",
 	}
-	if err := store.SaveTask(task1); err != nil {
-		t.Fatalf("failed to save task1: %v", err)
+	if err := store.SaveCard(card1); err != nil {
+		t.Fatalf("failed to save card1: %v", err)
 	}
-	if err := store.SaveTask(task2); err != nil {
-		t.Fatalf("failed to save task2: %v", err)
+	if err := store.SaveCard(card2); err != nil {
+		t.Fatalf("failed to save card2: %v", err)
 	}
 
 	server := NewServer(store, nil)
@@ -1773,7 +1773,7 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 
 	// 1. Duplicate with custom title
 	body := bytes.NewBufferString(`{"title":"First Card (コピー)"}`)
-	req := httptest.NewRequest("POST", "/api/tasks/"+task1.ID+"/duplicate", body)
+	req := httptest.NewRequest("POST", "/api/cards/"+card1.ID+"/duplicate", body)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 
@@ -1781,12 +1781,12 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 		t.Fatalf("expected 201 Created, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var dup model.Task
+	var dup model.Card
 	if err := json.NewDecoder(w.Body).Decode(&dup); err != nil {
-		t.Fatalf("failed to decode duplicated task: %v", err)
+		t.Fatalf("failed to decode duplicated card: %v", err)
 	}
 
-	if dup.ID == "" || dup.ID == task1.ID {
+	if dup.ID == "" || dup.ID == card1.ID {
 		t.Fatalf("expected new unique ID, got %q", dup.ID)
 	}
 	if dup.Title != "First Card (コピー)" {
@@ -1795,8 +1795,8 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 	if dup.ColumnID != "col-todo" {
 		t.Errorf("expected column 'col-todo', got %q", dup.ColumnID)
 	}
-	if dup.Content != task1.Content {
-		t.Errorf("expected content %q, got %q", task1.Content, dup.Content)
+	if dup.Content != card1.Content {
+		t.Errorf("expected content %q, got %q", card1.Content, dup.Content)
 	}
 	if len(dup.Tags) != 2 || dup.Tags[0] != "backend" || dup.Tags[1] != "go" {
 		t.Errorf("expected tags [backend go], got %v", dup.Tags)
@@ -1811,30 +1811,30 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 		t.Errorf("unexpected cloned dropdown field: %+v", dup.CustomFields[0])
 	}
 
-	// Verify position: immediately after task1 and before task2
-	if task1.Rank >= dup.Rank || dup.Rank >= task2.Rank {
+	// Verify position: immediately after card1 and before card2
+	if card1.Rank >= dup.Rank || dup.Rank >= card2.Rank {
 		t.Errorf(
-			"expected duplicated rank strictly between task1 (%q) and task2 (%q), got %q",
-			task1.Rank,
-			task2.Rank,
+			"expected duplicated rank strictly between card1 (%q) and card2 (%q), got %q",
+			card1.Rank,
+			card2.Rank,
 			dup.Rank,
 		)
 	}
 
-	// Verify GET /api/tasks returns order: task1, dup, task2
-	reqList := httptest.NewRequest("GET", "/api/tasks", nil)
+	// Verify GET /api/cards returns order: card1, dup, card2
+	reqList := httptest.NewRequest("GET", "/api/cards", nil)
 	wList := httptest.NewRecorder()
 	mux.ServeHTTP(wList, reqList)
-	var list []*model.Task
+	var list []*model.Card
 	if err := json.NewDecoder(wList.Body).Decode(&list); err != nil {
 		t.Fatalf("failed to decode list: %v", err)
 	}
-	if len(list) != 3 || list[0].ID != task1.ID || list[1].ID != dup.ID || list[2].ID != task2.ID {
-		t.Errorf("unexpected task order after duplicate: %+v", list)
+	if len(list) != 3 || list[0].ID != card1.ID || list[1].ID != dup.ID || list[2].ID != card2.ID {
+		t.Errorf("unexpected card order after duplicate: %+v", list)
 	}
 
 	// 2. Duplicate with empty body uses default "(Copy)" suffix
-	reqDefault := httptest.NewRequest("POST", "/api/tasks/"+task2.ID+"/duplicate", nil)
+	reqDefault := httptest.NewRequest("POST", "/api/cards/"+card2.ID+"/duplicate", nil)
 	wDefault := httptest.NewRecorder()
 	mux.ServeHTTP(wDefault, reqDefault)
 	if wDefault.Code != http.StatusCreated {
@@ -1844,24 +1844,24 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 			wDefault.Body.String(),
 		)
 	}
-	var dup2 model.Task
+	var dup2 model.Card
 	if err := json.NewDecoder(wDefault.Body).Decode(&dup2); err != nil {
 		t.Fatalf("failed to decode dup2: %v", err)
 	}
 	if dup2.Title != "Second Card (Copy)" {
 		t.Errorf("expected default title 'Second Card (Copy)', got %q", dup2.Title)
 	}
-	if task2.Rank >= dup2.Rank {
-		t.Errorf("expected dup2 rank (%q) > task2 rank (%q)", dup2.Rank, task2.Rank)
+	if card2.Rank >= dup2.Rank {
+		t.Errorf("expected dup2 rank (%q) > card2 rank (%q)", dup2.Rank, card2.Rank)
 	}
 
 	// 3. Duplicate with custom title and target column places card at the end of target column
-	existingDoing := &model.Task{
+	existingDoing := &model.Card{
 		Title:    "Existing Doing Card",
 		ColumnID: "col-doing",
 		Rank:     "0|i0000i",
 	}
-	if err := store.SaveTask(existingDoing); err != nil {
+	if err := store.SaveCard(existingDoing); err != nil {
 		t.Fatalf("failed to save existingDoing: %v", err)
 	}
 
@@ -1870,7 +1870,7 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 	)
 	reqCrossCol := httptest.NewRequest(
 		"POST",
-		"/api/tasks/"+task1.ID+"/duplicate",
+		"/api/cards/"+card1.ID+"/duplicate",
 		bodyCrossCol,
 	)
 	wCrossCol := httptest.NewRecorder()
@@ -1882,7 +1882,7 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 			wCrossCol.Body.String(),
 		)
 	}
-	var dupCrossCol model.Task
+	var dupCrossCol model.Card
 	if err := json.NewDecoder(wCrossCol.Body).Decode(&dupCrossCol); err != nil {
 		t.Fatalf("failed to decode dupCrossCol: %v", err)
 	}
@@ -1901,7 +1901,7 @@ func TestDuplicateTaskRootWithFieldsAndPosition(t *testing.T) {
 	}
 }
 
-func TestDuplicateTaskWithSubtasksAndIsolation(t *testing.T) {
+func TestDuplicateCardWithSubcardsAndIsolation(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
@@ -1914,51 +1914,51 @@ func TestDuplicateTaskWithSubtasksAndIsolation(t *testing.T) {
 	defer func() { _ = sqliteCache.Close() }()
 	store.SetCache(sqliteCache)
 
-	parent := &model.Task{
+	parent := &model.Card{
 		Title:    "Parent Card",
 		ColumnID: "col-todo",
 		Rank:     "0|i0000i",
 		Content:  "Parent body",
 	}
-	if err := store.SaveTask(parent); err != nil {
+	if err := store.SaveCard(parent); err != nil {
 		t.Fatalf("failed to save parent: %v", err)
 	}
 
-	sub1 := &model.Task{
+	sub1 := &model.Card{
 		ParentID: parent.ID,
-		Title:    "Subtask A",
+		Title:    "Subcard A",
 		ColumnID: "",
 		Rank:     "0|a",
 		Tags:     []string{"sub-tag"},
-		Content:  "Full markdown body for subtask A",
+		Content:  "Full markdown body for subcard A",
 	}
-	sub2 := &model.Task{
+	sub2 := &model.Card{
 		ParentID: parent.ID,
-		Title:    "Subtask B",
+		Title:    "Subcard B",
 		ColumnID: "",
 		Rank:     "0|b",
-		Content:  "Full markdown body for subtask B",
+		Content:  "Full markdown body for subcard B",
 	}
-	if err := store.SaveTask(sub1); err != nil {
+	if err := store.SaveCard(sub1); err != nil {
 		t.Fatalf("failed to save sub1: %v", err)
 	}
-	if err := store.SaveTask(sub2); err != nil {
+	if err := store.SaveCard(sub2); err != nil {
 		t.Fatalf("failed to save sub2: %v", err)
 	}
-	parent.Subtasks = []model.SubtaskRef{
+	parent.Subcards = []model.SubcardRef{
 		{ID: sub1.ID, Completed: true},
 		{ID: sub2.ID, Completed: false},
 	}
-	if err := store.SaveTask(parent); err != nil {
-		t.Fatalf("failed to update parent subtasks: %v", err)
+	if err := store.SaveCard(parent); err != nil {
+		t.Fatalf("failed to update parent subcards: %v", err)
 	}
 
 	server := NewServer(store, nil)
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
 
-	// Duplicate parent (default include_subtasks=true)
-	req := httptest.NewRequest("POST", "/api/tasks/"+parent.ID+"/duplicate", nil)
+	// Duplicate parent (default include_subcards=true)
+	req := httptest.NewRequest("POST", "/api/cards/"+parent.ID+"/duplicate", nil)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 
@@ -1966,111 +1966,111 @@ func TestDuplicateTaskWithSubtasksAndIsolation(t *testing.T) {
 		t.Fatalf("expected 201 Created, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var dupParent model.Task
+	var dupParent model.Card
 	if err := json.NewDecoder(w.Body).Decode(&dupParent); err != nil {
 		t.Fatalf("failed to decode duplicated parent: %v", err)
 	}
 
-	if dupParent.SubtasksCount != 2 || dupParent.SubtasksCompletedCount != 1 {
+	if dupParent.SubcardsCount != 2 || dupParent.SubcardsCompletedCount != 1 {
 		t.Fatalf(
-			"expected 2 subtasks (1 completed), got count=%d completed=%d",
-			dupParent.SubtasksCount,
-			dupParent.SubtasksCompletedCount,
+			"expected 2 subcards (1 completed), got count=%d completed=%d",
+			dupParent.SubcardsCount,
+			dupParent.SubcardsCompletedCount,
 		)
 	}
-	if len(dupParent.Subtasks) != 2 {
-		t.Fatalf("expected 2 subtask refs on duplicated parent, got %d", len(dupParent.Subtasks))
+	if len(dupParent.Subcards) != 2 {
+		t.Fatalf("expected 2 subcard refs on duplicated parent, got %d", len(dupParent.Subcards))
 	}
-	if dupParent.Subtasks[0].ID == sub1.ID || dupParent.Subtasks[1].ID == sub2.ID {
-		t.Fatalf("duplicated parent must not share subtask IDs with original")
+	if dupParent.Subcards[0].ID == sub1.ID || dupParent.Subcards[1].ID == sub2.ID {
+		t.Fatalf("duplicated parent must not share subcard IDs with original")
 	}
-	if !dupParent.Subtasks[0].Completed || dupParent.Subtasks[1].Completed {
-		t.Errorf("expected subtask completion states [true, false], got %+v", dupParent.Subtasks)
+	if !dupParent.Subcards[0].Completed || dupParent.Subcards[1].Completed {
+		t.Errorf("expected subcard completion states [true, false], got %+v", dupParent.Subcards)
 	}
 
-	// Verify duplicated subtask content is preserved on disk even with SQLite cache enabled
-	dupSub1, err := store.GetTaskByID(dupParent.Subtasks[0].ID)
+	// Verify duplicated subcard content is preserved on disk even with SQLite cache enabled
+	dupSub1, err := store.GetCardByID(dupParent.Subcards[0].ID)
 	if err != nil {
-		t.Fatalf("failed to load duplicated subtask 1: %v", err)
+		t.Fatalf("failed to load duplicated subcard 1: %v", err)
 	}
 	if dupSub1.ParentID != dupParent.ID ||
-		dupSub1.Title != "Subtask A" ||
-		dupSub1.Content != "Full markdown body for subtask A" {
-		t.Errorf("unexpected duplicated subtask 1: %+v", dupSub1)
+		dupSub1.Title != "Subcard A" ||
+		dupSub1.Content != "Full markdown body for subcard A" {
+		t.Errorf("unexpected duplicated subcard 1: %+v", dupSub1)
 	}
 
-	// Deleting duplicated parent must NOT affect original parent or original subtasks
-	reqDel := httptest.NewRequest("DELETE", "/api/tasks/"+dupParent.ID, nil)
+	// Deleting duplicated parent must NOT affect original parent or original subcards
+	reqDel := httptest.NewRequest("DELETE", "/api/cards/"+dupParent.ID, nil)
 	wDel := httptest.NewRecorder()
 	mux.ServeHTTP(wDel, reqDel)
 	if wDel.Code != http.StatusNoContent {
 		t.Fatalf("expected 204 No Content, got %d", wDel.Code)
 	}
 
-	origSubs, err := store.GetSubtasksByParentID(parent.ID)
+	origSubs, err := store.GetSubcardsByParentID(parent.ID)
 	if err != nil || len(origSubs) != 2 {
 		t.Fatalf(
-			"expected original 2 subtasks intact after deleting duplicate, got %v (err=%v)",
+			"expected original 2 subcards intact after deleting duplicate, got %v (err=%v)",
 			origSubs,
 			err,
 		)
 	}
 
-	// Duplicate with include_subtasks=false
+	// Duplicate with include_subcards=false
 	reqNoSubs := httptest.NewRequest(
 		"POST",
-		"/api/tasks/"+parent.ID+"/duplicate",
-		bytes.NewBufferString(`{"include_subtasks":false}`),
+		"/api/cards/"+parent.ID+"/duplicate",
+		bytes.NewBufferString(`{"include_subcards":false}`),
 	)
 	wNoSubs := httptest.NewRecorder()
 	mux.ServeHTTP(wNoSubs, reqNoSubs)
 	if wNoSubs.Code != http.StatusCreated {
 		t.Fatalf("expected 201 Created, got %d", wNoSubs.Code)
 	}
-	var dupNoSubs model.Task
+	var dupNoSubs model.Card
 	if err := json.NewDecoder(wNoSubs.Body).Decode(&dupNoSubs); err != nil {
 		t.Fatalf("failed to decode dupNoSubs: %v", err)
 	}
-	if len(dupNoSubs.Subtasks) != 0 || dupNoSubs.SubtasksCount != 0 {
-		t.Errorf("expected 0 subtasks when include_subtasks=false, got %+v", dupNoSubs.Subtasks)
+	if len(dupNoSubs.Subcards) != 0 || dupNoSubs.SubcardsCount != 0 {
+		t.Errorf("expected 0 subcards when include_subcards=false, got %+v", dupNoSubs.Subcards)
 	}
 }
 
-func TestDuplicateSubtaskAndErrors(t *testing.T) {
+func TestDuplicateSubcardAndErrors(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)
 	}
 
-	parent := &model.Task{Title: "Parent", ColumnID: "col-todo", Rank: "0|i0000i"}
-	if err := store.SaveTask(parent); err != nil {
+	parent := &model.Card{Title: "Parent", ColumnID: "col-todo", Rank: "0|i0000i"}
+	if err := store.SaveCard(parent); err != nil {
 		t.Fatalf("failed to save parent: %v", err)
 	}
-	sub1 := &model.Task{ParentID: parent.ID, Title: "Sub 1", Rank: "0|a", Content: "Sub 1 body"}
-	sub2 := &model.Task{ParentID: parent.ID, Title: "Sub 2", Rank: "0|z", Content: "Sub 2 body"}
-	if err := store.SaveTask(sub1); err != nil {
+	sub1 := &model.Card{ParentID: parent.ID, Title: "Sub 1", Rank: "0|a", Content: "Sub 1 body"}
+	sub2 := &model.Card{ParentID: parent.ID, Title: "Sub 2", Rank: "0|z", Content: "Sub 2 body"}
+	if err := store.SaveCard(sub1); err != nil {
 		t.Fatalf("failed to save sub1: %v", err)
 	}
-	if err := store.SaveTask(sub2); err != nil {
+	if err := store.SaveCard(sub2); err != nil {
 		t.Fatalf("failed to save sub2: %v", err)
 	}
-	parent.Subtasks = []model.SubtaskRef{
+	parent.Subcards = []model.SubcardRef{
 		{ID: sub1.ID, Completed: true},
 		{ID: sub2.ID, Completed: false},
 	}
-	if err := store.SaveTask(parent); err != nil {
-		t.Fatalf("failed to save parent subtasks: %v", err)
+	if err := store.SaveCard(parent); err != nil {
+		t.Fatalf("failed to save parent subcards: %v", err)
 	}
 
 	server := NewServer(store, nil)
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
 
-	// Duplicate sub1 -> becomes sibling immediately after sub1 in parent's Subtasks
+	// Duplicate sub1 -> becomes sibling immediately after sub1 in parent's Subcards
 	req := httptest.NewRequest(
 		"POST",
-		"/api/tasks/"+sub1.ID+"/duplicate",
+		"/api/cards/"+sub1.ID+"/duplicate",
 		bytes.NewBufferString(`{"title":"Sub 1 (Copy)"}`),
 	)
 	w := httptest.NewRecorder()
@@ -2079,41 +2079,41 @@ func TestDuplicateSubtaskAndErrors(t *testing.T) {
 		t.Fatalf("expected 201 Created, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var dupSub model.Task
+	var dupSub model.Card
 	if err := json.NewDecoder(w.Body).Decode(&dupSub); err != nil {
-		t.Fatalf("failed to decode duplicated subtask: %v", err)
+		t.Fatalf("failed to decode duplicated subcard: %v", err)
 	}
 	if dupSub.ParentID != parent.ID {
-		t.Errorf("expected duplicated subtask ParentID %q, got %q", parent.ID, dupSub.ParentID)
+		t.Errorf("expected duplicated subcard ParentID %q, got %q", parent.ID, dupSub.ParentID)
 	}
 	if !dupSub.Completed {
-		t.Errorf("expected duplicated subtask to preserve completed=true")
+		t.Errorf("expected duplicated subcard to preserve completed=true")
 	}
 
-	reloadedParent, err := store.GetTaskByID(parent.ID)
+	reloadedParent, err := store.GetCardByID(parent.ID)
 	if err != nil {
 		t.Fatalf("failed to reload parent: %v", err)
 	}
-	if len(reloadedParent.Subtasks) != 3 ||
-		reloadedParent.Subtasks[0].ID != sub1.ID ||
-		reloadedParent.Subtasks[1].ID != dupSub.ID ||
-		!reloadedParent.Subtasks[1].Completed ||
-		reloadedParent.Subtasks[2].ID != sub2.ID {
-		t.Errorf("unexpected parent subtasks after duplicating sub1: %+v", reloadedParent.Subtasks)
+	if len(reloadedParent.Subcards) != 3 ||
+		reloadedParent.Subcards[0].ID != sub1.ID ||
+		reloadedParent.Subcards[1].ID != dupSub.ID ||
+		!reloadedParent.Subcards[1].Completed ||
+		reloadedParent.Subcards[2].ID != sub2.ID {
+		t.Errorf("unexpected parent subcards after duplicating sub1: %+v", reloadedParent.Subcards)
 	}
 
 	// Error: 404 Not Found
-	req404 := httptest.NewRequest("POST", "/api/tasks/nonexistent-id/duplicate", nil)
+	req404 := httptest.NewRequest("POST", "/api/cards/nonexistent-id/duplicate", nil)
 	w404 := httptest.NewRecorder()
 	mux.ServeHTTP(w404, req404)
 	if w404.Code != http.StatusNotFound {
-		t.Errorf("expected 404 for unknown task ID, got %d", w404.Code)
+		t.Errorf("expected 404 for unknown card ID, got %d", w404.Code)
 	}
 
 	// Error: 400 Bad Request for malformed JSON
 	req400 := httptest.NewRequest(
 		"POST",
-		"/api/tasks/"+parent.ID+"/duplicate",
+		"/api/cards/"+parent.ID+"/duplicate",
 		bytes.NewBufferString(`{invalid json`),
 	)
 	w400 := httptest.NewRecorder()
@@ -2165,31 +2165,31 @@ func TestArchivedColumnsAndLanesAPI(t *testing.T) {
 		)
 	}
 
-	_ = store.SaveTask(&model.Task{Title: "Visible Task", ColumnID: "col-todo", Rank: "0|a"})
-	_ = store.SaveTask(&model.Task{Title: "Hidden Task", ColumnID: "col-hidden", Rank: "0|b"})
-	_ = store.SaveTask(&model.Task{Title: "Archived Task", ColumnID: "col-archived", Rank: "0|c"})
+	_ = store.SaveCard(&model.Card{Title: "Visible Card", ColumnID: "col-todo", Rank: "0|a"})
+	_ = store.SaveCard(&model.Card{Title: "Hidden Card", ColumnID: "col-hidden", Rank: "0|b"})
+	_ = store.SaveCard(&model.Card{Title: "Archived Card", ColumnID: "col-archived", Rank: "0|c"})
 
-	// Default GET /api/tasks returns only visible & non-archived tasks
-	reqDefault := httptest.NewRequest("GET", "/api/tasks", nil)
+	// Default GET /api/cards returns only visible & non-archived cards
+	reqDefault := httptest.NewRequest("GET", "/api/cards", nil)
 	wDefault := httptest.NewRecorder()
 	mux.ServeHTTP(wDefault, reqDefault)
-	var defaultTasks []*model.Task
-	_ = json.NewDecoder(wDefault.Body).Decode(&defaultTasks)
-	if len(defaultTasks) != 1 || defaultTasks[0].Title != "Visible Task" {
-		t.Fatalf("expected only Visible Task from default GET /api/tasks, got %+v", defaultTasks)
+	var defaultCards []*model.Card
+	_ = json.NewDecoder(wDefault.Body).Decode(&defaultCards)
+	if len(defaultCards) != 1 || defaultCards[0].Title != "Visible Card" {
+		t.Fatalf("expected only Visible Card from default GET /api/cards, got %+v", defaultCards)
 	}
 
-	// GET /api/tasks?include_hidden=true&include_archived=true returns all 3
+	// GET /api/cards?include_hidden=true&include_archived=true returns all 3
 	reqAll := httptest.NewRequest(
 		"GET",
-		"/api/tasks?include_hidden=true&include_archived=true",
+		"/api/cards?include_hidden=true&include_archived=true",
 		nil,
 	)
 	wAll := httptest.NewRecorder()
 	mux.ServeHTTP(wAll, reqAll)
-	var allTasks []*model.Task
-	_ = json.NewDecoder(wAll.Body).Decode(&allTasks)
-	if len(allTasks) != 3 {
-		t.Fatalf("expected 3 tasks with include_hidden & include_archived, got %d", len(allTasks))
+	var allCards []*model.Card
+	_ = json.NewDecoder(wAll.Body).Decode(&allCards)
+	if len(allCards) != 3 {
+		t.Fatalf("expected 3 cards with include_hidden & include_archived, got %d", len(allCards))
 	}
 }

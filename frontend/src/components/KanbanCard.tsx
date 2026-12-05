@@ -15,50 +15,50 @@ import {
 import type React from "react";
 import { useId, useState } from "react";
 import { useI18n } from "../i18n/useI18n";
-import type { CustomFieldDef, Task } from "../types/task";
+import type { Card, CustomFieldDef } from "../types/card";
 import { normalizeChecklistItems } from "../utils/checklistField";
 import { getLinkDisplayText, normalizeLinkItems } from "../utils/linkField";
 import { getSafeUrl } from "../utils/url";
 import { CopyButton } from "./CopyButton";
 
-interface TaskCardProps {
-	task: Task;
+interface KanbanCardProps {
+	card: Card;
 	customFields?: CustomFieldDef[];
 	showCardDetails?: boolean;
-	onCardClick?: (task: Task) => void;
-	onSubtaskToggle?: (subtask: Task) => void;
-	onAddSubtask?: (parentId: string, title: string) => Promise<void> | void;
+	onCardClick?: (card: Card) => void;
+	onSubcardToggle?: (subcard: Card) => void;
+	onAddSubcard?: (parentId: string, title: string) => Promise<void> | void;
 	onChecklistItemToggle?: (
-		task: Task,
+		card: Card,
 		fieldId: string,
 		itemId: string,
 	) => Promise<void> | void;
-	onDuplicate?: (task: Task) => void;
+	onDuplicate?: (card: Card) => void;
 	isOverlay?: boolean;
 }
 
-export const TaskCard: React.FC<TaskCardProps> = ({
-	task,
+export const KanbanCard: React.FC<KanbanCardProps> = ({
+	card,
 	customFields = [],
 	showCardDetails = true,
 	onCardClick,
-	onSubtaskToggle,
-	onAddSubtask,
+	onSubcardToggle,
+	onAddSubcard,
 	onChecklistItemToggle,
 	onDuplicate,
 	isOverlay,
 }) => {
 	const { language, t } = useI18n();
 	const cardInstanceId = useId();
-	const [isSubtasksExpanded, setIsSubtasksExpanded] = useState(false);
-	const [newSubtaskTitle, setNewSubtaskTitle] = useState("");
+	const [isSubcardsExpanded, setIsSubcardsExpanded] = useState(false);
+	const [newSubcardTitle, setNewSubcardTitle] = useState("");
 	const [expandedChecklists, setExpandedChecklists] = useState<
 		Record<string, boolean>
 	>({});
 	const { attributes, listeners, setNodeRef, transform, isDragging } =
 		useSortable({
-			id: task.id,
-			data: { task },
+			id: card.id,
+			data: { card },
 			disabled: isOverlay,
 			animateLayoutChanges: () => false,
 		});
@@ -70,7 +70,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 				transition: undefined,
 			};
 
-	const formattedDate = new Date(task.updated_at).toLocaleDateString(
+	const formattedDate = new Date(card.updated_at).toLocaleDateString(
 		language === "ja" ? "ja-JP" : "en-US",
 		{
 			month: "short",
@@ -81,8 +81,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 	);
 
 	const displayFields =
-		showCardDetails && Array.isArray(task.custom_fields)
-			? task.custom_fields
+		showCardDetails && Array.isArray(card.custom_fields)
+			? card.custom_fields
 					.filter((cf) => {
 						if (!cf || cf.enabled === false) return false;
 						if (cf.type === "checklist") return true;
@@ -140,29 +140,29 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 			} rounded-xl cursor-grab active:cursor-grabbing ${
 				isDragging ? "opacity-40 ring-2 ring-blue-500 scale-[1.02] z-50" : ""
 			}`}
-			onClick={() => onCardClick?.(task)}
+			onClick={() => onCardClick?.(card)}
 		>
 			{/* Title */}
 			<div className="flex items-start justify-between gap-2">
 				<h3 className="font-semibold text-[var(--text-primary)] text-sm leading-snug line-clamp-2 break-words group-hover:text-blue-500 transition-colors">
-					{task.title}
+					{card.title}
 				</h3>
 			</div>
 
 			{showCardDetails && (
 				<>
 					{/* Content Preview if exists */}
-					{(task.summary || task.content) && (
+					{(card.summary || card.content) && (
 						<p className="text-xs text-[var(--text-secondary)] mt-1.5 line-clamp-2 font-normal leading-relaxed break-words">
-							{task.summary ||
-								(task.content ? task.content.replace(/^#+\s+/gm, "") : "")}
+							{card.summary ||
+								(card.content ? card.content.replace(/^#+\s+/gm, "") : "")}
 						</p>
 					)}
 
 					{/* Tags */}
-					{task.tags && task.tags.length > 0 && (
+					{card.tags && card.tags.length > 0 && (
 						<div className="flex flex-wrap gap-1.5 mt-2.5">
-							{task.tags.map((tag) => (
+							{card.tags.map((tag) => (
 								<span
 									key={tag}
 									className="inline-flex items-center space-x-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20"
@@ -258,7 +258,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 																{item.url.trim() && (
 																	<CopyButton
 																		targetId={linkElementId}
-																		ariaLabel={t("taskModal.copyLink", {
+																		ariaLabel={t("cardModal.copyLink", {
 																			name: displayText,
 																		})}
 																		size="sm"
@@ -354,7 +354,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 																	onClick={(e) => {
 																		e.stopPropagation();
 																		onChecklistItemToggle?.(
-																			task,
+																			card,
 																			field.id,
 																			item.id,
 																		);
@@ -366,7 +366,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 																			onClick={(e) => {
 																				e.stopPropagation();
 																				onChecklistItemToggle?.(
-																					task,
+																					card,
 																					field.id,
 																					item.id,
 																				);
@@ -394,7 +394,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 														</div>
 													) : (
 														<p className="text-[11px] text-[var(--text-muted)] italic py-1 text-center">
-															{t("taskModal.noChecklistItems") ||
+															{t("cardModal.noChecklistItems") ||
 																"チェック項目がありません"}
 														</p>
 													)}
@@ -446,34 +446,34 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 						</div>
 					)}
 
-					{/* Subtasks Section */}
-					{((task.subtasks_count !== undefined && task.subtasks_count > 0) ||
-						(task.subtask_details && task.subtask_details.length > 0) ||
-						(task.subtasks && task.subtasks.length > 0)) && (
+					{/* Subcards Section */}
+					{((card.subcards_count !== undefined && card.subcards_count > 0) ||
+						(card.subcard_details && card.subcard_details.length > 0) ||
+						(card.subcards && card.subcards.length > 0)) && (
 						<div className="mt-3 pt-2.5 border-t border-[var(--border-color)]">
 							<div
 								className="flex items-center justify-between cursor-pointer py-1 select-none group/sub"
 								onClick={(e) => {
 									e.stopPropagation();
-									setIsSubtasksExpanded((prev) => !prev);
+									setIsSubcardsExpanded((prev) => !prev);
 								}}
 							>
 								<div className="flex items-center space-x-1.5 text-xs text-[var(--text-secondary)] font-medium">
 									<ListTree className="w-3.5 h-3.5 text-blue-500" />
-									<span>{t("taskCard.subtasks")}</span>
+									<span>{t("kanbanCard.subcards")}</span>
 									<span
 										className={`text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded-full ${
-											(task.subtasks_completed_count || 0) ===
-												(task.subtasks_count || 0) &&
-											(task.subtasks_count || 0) > 0
+											(card.subcards_completed_count || 0) ===
+												(card.subcards_count || 0) &&
+											(card.subcards_count || 0) > 0
 												? "bg-emerald-500/10 text-emerald-500"
 												: "bg-blue-500/10 text-blue-500"
 										}`}
 									>
-										{task.subtasks_completed_count || 0}/
-										{task.subtasks_count ||
-											task.subtask_details?.length ||
-											task.subtasks?.length ||
+										{card.subcards_completed_count || 0}/
+										{card.subcards_count ||
+											card.subcard_details?.length ||
+											card.subcards?.length ||
 											0}
 									</span>
 								</div>
@@ -481,7 +481,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 									type="button"
 									className="p-1 rounded text-[var(--text-muted)] group-hover/sub:text-[var(--text-primary)] transition-colors"
 								>
-									{isSubtasksExpanded ? (
+									{isSubcardsExpanded ? (
 										<ChevronDown className="w-3.5 h-3.5" />
 									) : (
 										<ChevronRight className="w-3.5 h-3.5" />
@@ -493,18 +493,18 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 							<div className="w-full bg-[var(--bg-input)] rounded-full h-1 mt-1 overflow-hidden">
 								<div
 									className={`h-full transition-all duration-300 ${
-										(task.subtasks_completed_count || 0) ===
-											(task.subtasks_count || 0) &&
-										(task.subtasks_count || 0) > 0
+										(card.subcards_completed_count || 0) ===
+											(card.subcards_count || 0) &&
+										(card.subcards_count || 0) > 0
 											? "bg-emerald-500"
 											: "bg-blue-500"
 									}`}
 									style={{
 										width: `${
-											(task.subtasks_count || 0) > 0
+											(card.subcards_count || 0) > 0
 												? Math.round(
-														((task.subtasks_completed_count || 0) /
-															(task.subtasks_count || 1)) *
+														((card.subcards_completed_count || 0) /
+															(card.subcards_count || 1)) *
 															100,
 													)
 												: 0
@@ -513,13 +513,13 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 								/>
 							</div>
 
-							{/* Expanded Subtasks List */}
-							{isSubtasksExpanded && (
+							{/* Expanded Subcards List */}
+							{isSubcardsExpanded && (
 								<div className="mt-2 space-y-1.5 pl-1">
-									{(task.subtask_details || []).map((sub) => {
+									{(card.subcard_details || []).map((sub) => {
 										const isDone = Boolean(
 											sub.completed ||
-												task.subtasks?.find((s) => s.id === sub.id)?.completed,
+												card.subcards?.find((s) => s.id === sub.id)?.completed,
 										);
 										return (
 											<div
@@ -535,7 +535,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 														type="button"
 														onClick={(e) => {
 															e.stopPropagation();
-															onSubtaskToggle?.(sub);
+															onSubcardToggle?.(sub);
 														}}
 														className="shrink-0 text-[var(--text-muted)] hover:text-blue-500 transition-colors"
 													>
@@ -559,28 +559,28 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 										);
 									})}
 
-									{/* Quick Add Subtask in Card */}
-									{onAddSubtask && (
+									{/* Quick Add Subcard in Card */}
+									{onAddSubcard && (
 										<div className="pt-1">
 											<input
 												type="text"
-												value={newSubtaskTitle}
+												value={newSubcardTitle}
 												onClick={(e) => e.stopPropagation()}
-												onChange={(e) => setNewSubtaskTitle(e.target.value)}
+												onChange={(e) => setNewSubcardTitle(e.target.value)}
 												onKeyDown={async (e) => {
 													if (
 														e.key === "Enter" &&
 														!e.nativeEvent.isComposing &&
-														newSubtaskTitle.trim()
+														newSubcardTitle.trim()
 													) {
 														e.preventDefault();
 														e.stopPropagation();
-														const title = newSubtaskTitle.trim();
-														setNewSubtaskTitle("");
-														await onAddSubtask(task.id, title);
+														const title = newSubcardTitle.trim();
+														setNewSubcardTitle("");
+														await onAddSubcard(card.id, title);
 													}
 												}}
-												placeholder={t("taskCard.addSubtask")}
+												placeholder={t("kanbanCard.addSubcard")}
 												className="w-full text-xs px-2 py-1 bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-blue-500"
 											/>
 										</div>
@@ -598,14 +598,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 								onPointerDown={(e) => e.stopPropagation()}
 								onClick={(e) => {
 									e.stopPropagation();
-									onDuplicate(task);
+									onDuplicate(card);
 								}}
-								aria-label={t("taskCard.duplicate")}
-								title={t("taskCard.duplicate")}
+								aria-label={t("kanbanCard.duplicate")}
+								title={t("kanbanCard.duplicate")}
 								className="inline-flex items-center space-x-1 px-1.5 py-0.5 -ml-1.5 rounded-md text-[11px] font-medium text-[var(--text-muted)] hover:text-blue-500 hover:bg-[var(--bg-input)] focus-visible:outline-2 focus-visible:outline-blue-500 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 transition-all cursor-pointer"
 							>
 								<CopyPlus className="w-3.5 h-3.5" aria-hidden="true" />
-								<span>{t("taskModal.duplicate")}</span>
+								<span>{t("cardModal.duplicate")}</span>
 							</button>
 						) : (
 							<span />

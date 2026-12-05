@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BoardLane, Column } from "../types/task";
+import type { BoardLane, Column } from "../types/card";
 import {
 	archiveColumnInConfig,
 	getVisibleBoardLanes,

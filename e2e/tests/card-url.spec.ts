@@ -1,19 +1,19 @@
 import { expect, test } from "@playwright/test";
 import {
-	cleanupTasks,
-	createTaskViaApi,
+	cleanupCards,
+	createCardViaApi,
 	getCardByTitle,
-	waitForTaskSaved,
+	waitForCardSaved,
 } from "./helpers";
 
 const DEFAULT_TITLE = "LocalKanban - Local-First AI-Native Kanban";
 
 test.describe("カードURL同期・直リンク・ページタイトル", () => {
-	const createdTaskIds: string[] = [];
+	const createdCardIds: string[] = [];
 
 	test.afterEach(async ({ page }) => {
-		await cleanupTasks(page, createdTaskIds);
-		createdTaskIds.length = 0;
+		await cleanupCards(page, createdCardIds);
+		createdCardIds.length = 0;
 	});
 
 	test("カード開閉とタイトル編集に合わせてURLとページタイトルが同期される", async ({
@@ -23,11 +23,11 @@ test.describe("カードURL同期・直リンク・ページタイトル", () =>
 		const initialTitle = `URL同期テスト ${uid}`;
 		const updatedTitle = `URL同期更新後 ${uid}`;
 
-		const task = await createTaskViaApi(page, {
+		const card = await createCardViaApi(page, {
 			title: initialTitle,
 			column_id: "col-todo",
 		});
-		createdTaskIds.push(task.id);
+		createdCardIds.push(card.id);
 
 		await page.goto("/");
 		await expect(page).toHaveTitle(DEFAULT_TITLE);
@@ -37,13 +37,13 @@ test.describe("カードURL同期・直リンク・ページタイトル", () =>
 		await expect(
 			page.getByRole("heading", { name: "カードの編集", level: 2 }),
 		).toBeVisible();
-		await expect(page).toHaveURL(new RegExp(`/cards/${task.id}$`));
+		await expect(page).toHaveURL(new RegExp(`/cards/${card.id}$`));
 		await expect(page).toHaveTitle(`${initialTitle} - LocalKanban`);
 
 		// タイトルを編集して自動保存されるとページタイトルも更新される
 		const titleInput = page.getByPlaceholder("例: 認証ロジックを実装する");
 		await titleInput.fill(updatedTitle);
-		await waitForTaskSaved(page);
+		await waitForCardSaved(page);
 		await expect(page).toHaveTitle(`${updatedTitle} - LocalKanban`);
 
 		// モーダルを閉じると / に戻り、ページタイトルもデフォルトに戻る
@@ -62,15 +62,15 @@ test.describe("カードURL同期・直リンク・ページタイトル", () =>
 		const title = `直リンクカード ${uid}`;
 		const content = `直リンク本文 ${uid}`;
 
-		const task = await createTaskViaApi(page, {
+		const card = await createCardViaApi(page, {
 			title,
 			column_id: "col-in-progress",
 			content,
 		});
-		createdTaskIds.push(task.id);
+		createdCardIds.push(card.id);
 
 		// 直接 /cards/:id を開く
-		await page.goto(`/cards/${task.id}`);
+		await page.goto(`/cards/${card.id}`);
 		await expect(
 			page.getByRole("heading", { name: "カードの編集", level: 2 }),
 		).toBeVisible();
@@ -87,29 +87,29 @@ test.describe("カードURL同期・直リンク・ページタイトル", () =>
 		await expect(
 			page.getByPlaceholder("例: 認証ロジックを実装する"),
 		).toHaveValue(title);
-		await expect(page).toHaveURL(new RegExp(`/cards/${task.id}$`));
+		await expect(page).toHaveURL(new RegExp(`/cards/${card.id}$`));
 		await expect(page).toHaveTitle(`${title} - LocalKanban`);
 	});
 
-	test("ブラウザの戻る・進むでモーダル開閉や親カード・サブタスク間を移動できる", async ({
+	test("ブラウザの戻る・進むでモーダル開閉や親カード・サブカード間を移動できる", async ({
 		page,
 	}) => {
 		const uid = Date.now();
 		const parentTitle = `親カード履歴 ${uid}`;
 		const childTitle = `子カード履歴 ${uid}`;
 
-		const parent = await createTaskViaApi(page, {
+		const parent = await createCardViaApi(page, {
 			title: parentTitle,
 			column_id: "col-todo",
 		});
-		createdTaskIds.push(parent.id);
+		createdCardIds.push(parent.id);
 
-		const child = await createTaskViaApi(page, {
+		const child = await createCardViaApi(page, {
 			title: childTitle,
 			parent_id: parent.id,
 			column_id: "",
 		});
-		createdTaskIds.push(child.id);
+		createdCardIds.push(child.id);
 
 		await page.goto("/");
 		await getCardByTitle(page, parentTitle)
@@ -118,7 +118,7 @@ test.describe("カードURL同期・直リンク・ページタイトル", () =>
 		await expect(page).toHaveURL(new RegExp(`/cards/${parent.id}$`));
 		await expect(page).toHaveTitle(`${parentTitle} - LocalKanban`);
 
-		// モーダル内のサブタスクをクリックして子カードへ移動（サブタスクありの場合は初期展開済み）
+		// モーダル内のサブカードをクリックして子カードへ移動（サブカードありの場合は初期展開済み）
 		await page.getByText(childTitle).click();
 		await expect(page).toHaveURL(new RegExp(`/cards/${child.id}$`));
 		await expect(

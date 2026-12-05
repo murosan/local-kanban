@@ -1,17 +1,17 @@
 import { expect, test } from "@playwright/test";
 import {
 	type ApiBoardConfig,
-	cleanupTasks,
-	createTaskViaApi,
+	cleanupCards,
+	createCardViaApi,
 	getBoardConfig,
 	getCardByTitle,
-	manualSaveTask,
+	manualSaveCard,
 	saveBoardConfig,
-	waitForTaskSaved,
+	waitForCardSaved,
 } from "./helpers";
 
 test.describe("カスタムフィールド（プリセット定義・全7タイプ・カード操作）", () => {
-	const createdTaskIds: string[] = [];
+	const createdCardIds: string[] = [];
 	let initialConfig: ApiBoardConfig | null = null;
 
 	test.beforeEach(async ({ page }) => {
@@ -19,8 +19,8 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 	});
 
 	test.afterEach(async ({ page }) => {
-		await cleanupTasks(page, createdTaskIds);
-		createdTaskIds.length = 0;
+		await cleanupCards(page, createdCardIds);
+		createdCardIds.length = 0;
 		if (initialConfig) {
 			await saveBoardConfig(page, initialConfig);
 			initialConfig = null;
@@ -33,13 +33,13 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 		const uid = Date.now();
 		const dropdownPresetName = `優先度E2E-${uid}`;
 		const checklistPresetName = `レビュー項目E2E-${uid}`;
-		const taskTitle = `プリセット利用カード ${uid}`;
+		const cardTitle = `プリセット利用カード ${uid}`;
 
-		const task = await createTaskViaApi(page, {
-			title: taskTitle,
+		const createdCard = await createCardViaApi(page, {
+			title: cardTitle,
 			column_id: "col-todo",
 		});
-		createdTaskIds.push(task.id);
+		createdCardIds.push(createdCard.id);
 
 		await page.goto("/");
 
@@ -56,7 +56,7 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 
 		// 1. プルダウンのプリセットを追加
 		const fieldNameInput = page.getByPlaceholder(
-			"フィールド名（例: 優先度, 担当者, 期日, サブタスク）",
+			"フィールド名（例: 優先度, 担当者, 期日, サブカード）",
 		);
 		const fieldTypeSelect = page
 			.locator("select")
@@ -95,7 +95,7 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 
 		// リロードしてプリセットが永続化されていることを確認しつつカードに適用
 		await page.reload();
-		await getCardByTitle(page, taskTitle).click();
+		await getCardByTitle(page, cardTitle).click();
 		await expect(
 			page.getByRole("heading", { name: "カードの編集", level: 2 }),
 		).toBeVisible();
@@ -118,11 +118,11 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 			.filter({ has: page.locator(`input[value="${dropdownPresetName}"]`) });
 		await dropdownFieldRow.locator("select").selectOption("高");
 
-		await manualSaveTask(page);
+		await manualSaveCard(page);
 		await page.keyboard.press("Escape");
 
 		// カード上にプルダウン値とチェックリスト進捗（0/2）が表示される
-		const card = getCardByTitle(page, taskTitle);
+		const card = getCardByTitle(page, cardTitle);
 		await expect(card.getByText(dropdownPresetName)).toBeVisible();
 		await expect(card.getByText("高", { exact: true })).toBeVisible();
 		await expect(card.getByText(checklistPresetName)).toBeVisible();
@@ -135,24 +135,24 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 		await expect(card.getByText("1/2")).toBeVisible();
 
 		await page.reload();
-		const reloadedCard = getCardByTitle(page, taskTitle);
+		const reloadedCard = getCardByTitle(page, cardTitle);
 		await expect(reloadedCard.getByText("1/2")).toBeVisible();
 	});
 
-	test("タスク詳細モーダルで全7種類のカスタムフィールドを作成・編集・並び替え・削除でき、カード上に反映される", async ({
+	test("カード詳細モーダルで全7種類のカスタムフィールドを作成・編集・並び替え・削除でき、カード上に反映される", async ({
 		page,
 	}) => {
 		const uid = Date.now();
-		const taskTitle = `全タイプCFカード ${uid}`;
+		const cardTitle = `全タイプCFカード ${uid}`;
 
-		const task = await createTaskViaApi(page, {
-			title: taskTitle,
+		const createdCard = await createCardViaApi(page, {
+			title: cardTitle,
 			column_id: "col-todo",
 		});
-		createdTaskIds.push(task.id);
+		createdCardIds.push(createdCard.id);
 
 		await page.goto("/");
-		await getCardByTitle(page, taskTitle).click();
+		await getCardByTitle(page, cardTitle).click();
 		await expect(
 			page.getByRole("heading", { name: "カードの編集", level: 2 }),
 		).toBeVisible();
@@ -173,7 +173,7 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 			await page.getByRole("button", { name: "新規フィールド作成" }).click();
 			await page
 				.getByPlaceholder(
-					"フィールド名（例: 優先度, 担当者, 期日, サブタスク）",
+					"フィールド名（例: 優先度, 担当者, 期日, サブカード）",
 				)
 				.fill(name);
 			// ポップオーバー内のセレクト
@@ -274,13 +274,13 @@ test.describe("カスタムフィールド（プリセット定義・全7タイ�
 		await memoRow.getByTitle("削除").click();
 		await expect(page.locator('input[value="メモ欄"]')).toBeHidden();
 
-		await waitForTaskSaved(page);
-		await manualSaveTask(page);
+		await waitForCardSaved(page);
+		await manualSaveCard(page);
 		await page.keyboard.press("Escape");
 
 		// リロードしてカード上の各フィールド表示とリンク展開を確認
 		await page.reload();
-		const card = getCardByTitle(page, taskTitle);
+		const card = getCardByTitle(page, cardTitle);
 		await expect(card.getByText("見積工数")).toBeVisible();
 		await expect(card.getByText("8", { exact: true })).toBeVisible();
 		await expect(card.getByText("2026-12-31")).toBeVisible();

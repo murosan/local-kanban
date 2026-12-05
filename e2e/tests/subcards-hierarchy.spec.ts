@@ -1,32 +1,32 @@
 import { expect, test } from "@playwright/test";
 import {
-	cleanupTasks,
-	createTaskViaApi,
+	cleanupCards,
+	createCardViaApi,
 	getCardByTitle,
 	getColumnByName,
 } from "./helpers";
 
-test.describe("サブタスク・親子階層機能", () => {
-	const createdTaskIds: string[] = [];
+test.describe("サブカード・親子階層機能", () => {
+	const createdCardIds: string[] = [];
 
 	test.afterEach(async ({ page }) => {
-		await cleanupTasks(page, createdTaskIds);
-		createdTaskIds.length = 0;
+		await cleanupCards(page, createdCardIds);
+		createdCardIds.length = 0;
 	});
 
-	test("モーダルとカード上からサブタスク追加・完了トグル・親子間ナビゲーションができる", async ({
+	test("モーダルとカード上からサブカード追加・完了トグル・親子間ナビゲーションができる", async ({
 		page,
 	}) => {
 		const uid = Date.now();
-		const parentTitle = `親タスク ${uid}`;
-		const sub1Title = `子タスク1 ${uid}`;
-		const sub2Title = `子タスク2 ${uid}`;
+		const parentTitle = `親カード ${uid}`;
+		const sub1Title = `子カード1 ${uid}`;
+		const sub2Title = `子カード2 ${uid}`;
 
-		const parent = await createTaskViaApi(page, {
+		const parent = await createCardViaApi(page, {
 			title: parentTitle,
 			column_id: "col-todo",
 		});
-		createdTaskIds.push(parent.id);
+		createdCardIds.push(parent.id);
 
 		await page.goto("/");
 		await getCardByTitle(page, parentTitle).click();
@@ -34,23 +34,23 @@ test.describe("サブタスク・親子階層機能", () => {
 			page.getByRole("heading", { name: "カードの編集", level: 2 }),
 		).toBeVisible();
 
-		// アコーディオン「サブタスク・親タスク」を展開
-		await page.getByText("サブタスク・親タスク").click();
+		// アコーディオン「サブカード・親カード」を展開
+		await page.getByText("サブカード・親カード").click();
 
-		// 1. モーダルからサブタスク1を追加
-		await page.getByRole("button", { name: "サブタスクを追加" }).click();
-		await page.getByPlaceholder("サブタスクを入力してEnter...").fill(sub1Title);
+		// 1. モーダルからサブカード1を追加
+		await page.getByRole("button", { name: "サブカードを追加" }).click();
+		await page.getByPlaceholder("サブカードを入力してEnter...").fill(sub1Title);
 		await page.getByRole("button", { name: "追加", exact: true }).click();
 
 		await expect(page.getByText(sub1Title)).toBeVisible();
 		await expect(page.getByText("0/1 完了 (0%)")).toBeVisible();
 
-		// 2. サブタスクタイトルをクリックしてサブタスク自身の編集モーダルへ遷移
+		// 2. サブカードタイトルをクリックしてサブカード自身の編集モーダルへ遷移
 		await page.getByText(sub1Title).click();
 		await expect(
 			page.getByPlaceholder("例: 認証ロジックを実装する"),
 		).toHaveValue(sub1Title);
-		// 親タスク名が表示されており、クリックで親へ戻れる
+		// 親カード名が表示されており、クリックで親へ戻れる
 		const parentLinkBtn = page
 			.getByRole("button", { name: parentTitle, exact: true })
 			.first();
@@ -63,10 +63,10 @@ test.describe("サブタスク・親子階層機能", () => {
 		// モーダルを閉じる
 		await page.keyboard.press("Escape");
 
-		// 3. ボード上の親カードでサブタスクを展開し、カード上から直接トグル＆クイック追加
+		// 3. ボード上の親カードでサブカードを展開し、カード上から直接トグル＆クイック追加
 		const parentCard = getCardByTitle(page, parentTitle);
 		await expect(parentCard.getByText("0/1")).toBeVisible();
-		await parentCard.getByText("サブタスク", { exact: true }).click();
+		await parentCard.getByText("サブカード", { exact: true }).click();
 		await expect(parentCard.getByText(sub1Title)).toBeVisible();
 
 		// カード上のチェックボックスボタンで sub1 を完了にする
@@ -78,7 +78,7 @@ test.describe("サブタスク・親子階層機能", () => {
 		await expect(parentCard.getByText("1/1")).toBeVisible();
 
 		// カード上のクイック追加欄から sub2 を追加
-		const quickAddInput = parentCard.getByPlaceholder("＋ サブタスクを追加...");
+		const quickAddInput = parentCard.getByPlaceholder("＋ サブカードを追加...");
 		await quickAddInput.fill(sub2Title);
 		await quickAddInput.press("Enter");
 		await expect(parentCard.getByText(sub2Title)).toBeVisible();
@@ -91,32 +91,32 @@ test.describe("サブタスク・親子階層機能", () => {
 		).toBeVisible();
 	});
 
-	test("既存カードのサブタスク紐付け・紐付け解除（ボード復帰）・完全削除ができる", async ({
+	test("既存カードのサブカード紐付け・紐付け解除（ボード復帰）・完全削除ができる", async ({
 		page,
 	}) => {
 		const uid = Date.now();
 		const parentTitle = `階層親カード ${uid}`;
 		const standaloneTitle = `紐付け対象カード ${uid}`;
-		const deleteSubTitle = `完全削除サブタスク ${uid}`;
+		const deleteSubTitle = `完全削除サブカード ${uid}`;
 
-		const parent = await createTaskViaApi(page, {
+		const parent = await createCardViaApi(page, {
 			title: parentTitle,
 			column_id: "col-todo",
 		});
-		createdTaskIds.push(parent.id);
+		createdCardIds.push(parent.id);
 
-		const standalone = await createTaskViaApi(page, {
+		const standalone = await createCardViaApi(page, {
 			title: standaloneTitle,
 			column_id: "col-in-progress",
 		});
-		createdTaskIds.push(standalone.id);
+		createdCardIds.push(standalone.id);
 
 		await page.goto("/");
 		await expect(getCardByTitle(page, standaloneTitle)).toBeVisible();
 
-		// 1. 親カードを開いて既存カードをIDでサブタスクとして紐付け
+		// 1. 親カードを開いて既存カードをIDでサブカードとして紐付け
 		await getCardByTitle(page, parentTitle).click();
-		await page.getByText("サブタスク・親タスク").click();
+		await page.getByText("サブカード・親カード").click();
 		await page.getByRole("button", { name: "既存カードを紐付け" }).click();
 		await page
 			.getByPlaceholder("紐付けるカードのIDを入力...")
@@ -125,39 +125,39 @@ test.describe("サブタスク・親子階層機能", () => {
 
 		await expect(page.getByText(standaloneTitle)).toBeVisible();
 
-		// ついでに完全削除用の新規サブタスクも追加
-		await page.getByRole("button", { name: "サブタスクを追加" }).click();
+		// ついでに完全削除用の新規サブカードも追加
+		await page.getByRole("button", { name: "サブカードを追加" }).click();
 		await page
-			.getByPlaceholder("サブタスクを入力してEnter...")
+			.getByPlaceholder("サブカードを入力してEnter...")
 			.fill(deleteSubTitle);
 		await page.getByRole("button", { name: "追加", exact: true }).click();
 		await expect(page.getByText(deleteSubTitle)).toBeVisible();
 
 		// 2. deleteSubTitle を「カードを完全に削除」で削除
 		const deleteSubRow = page
-			.locator("div.group\\/subtask")
+			.locator("div.group\\/subcard")
 			.filter({ hasText: deleteSubTitle });
 		await deleteSubRow.hover();
-		await deleteSubRow.getByTitle("サブタスクの削除・解除").click();
+		await deleteSubRow.getByTitle("サブカードの削除・解除").click();
 		await expect(
-			page.getByRole("heading", { name: "サブタスクの操作", level: 3 }),
+			page.getByRole("heading", { name: "サブカードの操作", level: 3 }),
 		).toBeVisible();
 		await page.getByRole("button", { name: /カードを完全に削除/ }).click();
 		await expect(page.getByText(deleteSubTitle)).toBeHidden();
 
 		// 3. standaloneTitle の紐付けを解除して単独カードとしてボードに戻す
 		const standaloneSubRow = page
-			.locator("div.group\\/subtask")
+			.locator("div.group\\/subcard")
 			.filter({ hasText: standaloneTitle });
 		await standaloneSubRow.hover();
-		await standaloneSubRow.getByTitle("サブタスクの削除・解除").click();
+		await standaloneSubRow.getByTitle("サブカードの削除・解除").click();
 		await expect(
-			page.getByRole("heading", { name: "サブタスクの操作", level: 3 }),
+			page.getByRole("heading", { name: "サブカードの操作", level: 3 }),
 		).toBeVisible();
 
 		// column_id があるためボタン直接クリックで解除される
 		await page
-			.getByRole("button", { name: /親タスクとの紐付けを解除/ })
+			.getByRole("button", { name: /親カードとの紐付けを解除/ })
 			.click();
 		await expect(standaloneSubRow).toBeHidden();
 
@@ -169,49 +169,49 @@ test.describe("サブタスク・親子階層機能", () => {
 		await expect(page.getByText(deleteSubTitle)).toBeHidden();
 	});
 
-	test("子カード側から親タスクを設定し、親タスクを解除してボードに戻せる", async ({
+	test("子カード側から親カードを設定し、親カードを解除してボードに戻せる", async ({
 		page,
 	}) => {
 		const uid = Date.now();
 		const parentTitle = `指定先親カード ${uid}`;
 		const childTitle = `子になるカード ${uid}`;
 
-		const parent = await createTaskViaApi(page, {
+		const parent = await createCardViaApi(page, {
 			title: parentTitle,
 			column_id: "col-todo",
 		});
-		createdTaskIds.push(parent.id);
+		createdCardIds.push(parent.id);
 
-		const child = await createTaskViaApi(page, {
+		const child = await createCardViaApi(page, {
 			title: childTitle,
 			column_id: "col-review",
 		});
-		createdTaskIds.push(child.id);
+		createdCardIds.push(child.id);
 
 		await page.goto("/");
 		await getCardByTitle(page, childTitle).click();
-		await page.getByText("サブタスク・親タスク").click();
+		await page.getByText("サブカード・親カード").click();
 
-		// 親タスクを設定
-		await page.getByRole("button", { name: "親タスクを設定" }).click();
-		await page.getByPlaceholder("親タスクのIDを入力...").fill(parent.id);
+		// 親カードを設定
+		await page.getByRole("button", { name: "親カードを設定" }).click();
+		await page.getByPlaceholder("親カードのIDを入力...").fill(parent.id);
 		await page.getByRole("button", { name: "紐付け", exact: true }).click();
 		await expect(
 			page.getByRole("button", { name: parentTitle, exact: true }),
 		).toBeVisible();
 
-		// 親タスクを解除
-		await page.getByTitle("親タスクを解除").click();
+		// 親カードを解除
+		await page.getByTitle("親カードを解除").click();
 		await expect(
-			page.getByRole("heading", { name: "親タスクを解除", level: 3 }),
+			page.getByRole("heading", { name: "親カードを解除", level: 3 }),
 		).toBeVisible();
 		await page
-			.getByRole("button", { name: "親タスクを解除", exact: true })
+			.getByRole("button", { name: "親カードを解除", exact: true })
 			.last()
 			.click();
 
 		await expect(
-			page.getByRole("button", { name: "親タスクを設定" }),
+			page.getByRole("button", { name: "親カードを設定" }),
 		).toBeVisible();
 
 		await page.keyboard.press("Escape");

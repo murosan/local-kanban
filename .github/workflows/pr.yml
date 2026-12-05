@@ -87,10 +87,10 @@ jobs:
         env:
           E2E_BASE_URL: http://127.0.0.1:3737
         run: |
-          E2E_TASKS_DIR=$(mktemp -d)
-          ./localkanban start --host 127.0.0.1 --port 3737 --tasks-dir "$E2E_TASKS_DIR" &
+          E2E_CARDS_DIR=$(mktemp -d)
+          ./localkanban start --host 127.0.0.1 --port 3737 --cards-dir "$E2E_CARDS_DIR" &
           SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; rm -rf "$E2E_TASKS_DIR"' EXIT
+          trap 'kill $SERVER_PID 2>/dev/null || true; rm -rf "$E2E_CARDS_DIR"' EXIT
 
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:3737/api/config >/dev/null 2>&1; then

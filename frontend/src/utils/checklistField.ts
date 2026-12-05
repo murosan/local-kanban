@@ -1,4 +1,4 @@
-import type { ChecklistItem } from "../types/task";
+import type { ChecklistItem } from "../types/card";
 
 /**
  * Normalizes a custom field value of type "checklist" into a ChecklistItem array

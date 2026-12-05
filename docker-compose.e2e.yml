@@ -4,7 +4,7 @@ services:
     volumes: !reset
       - .:/app
     environment:
-      - TASKS_DIR=/tmp/e2e-tasks
+      - CARDS_DIR=/tmp/e2e-cards
     restart: "no"
 
   frontend:

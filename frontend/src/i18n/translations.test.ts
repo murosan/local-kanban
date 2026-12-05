@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CustomFieldType } from "../types/task";
+import type { CustomFieldType } from "../types/card";
 import { getCustomFieldTypeKey, translations } from "./translations";
 
 const extractPlaceholders = (text: string): string[] => {

@@ -11,7 +11,7 @@ import type React from "react";
 import { useCallback } from "react";
 import { getCustomFieldTypeKey } from "../../i18n/translations";
 import { useI18n } from "../../i18n/useI18n";
-import type { CustomFieldValue } from "../../types/task";
+import type { CustomFieldValue } from "../../types/card";
 import { prefersReducedMotion } from "../../utils/reorder";
 
 interface SortableCustomFieldRowProps {
@@ -98,10 +98,10 @@ export const SortableCustomFieldRow: React.FC<SortableCustomFieldRowProps> = ({
 						{...attributes}
 						{...listeners}
 						className="drag-handle cursor-grab active:cursor-grabbing text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-input)] focus-visible:bg-[var(--bg-input)] p-1 rounded transition-colors shrink-0"
-						aria-label={t("taskModal.dragToReorderField", {
+						aria-label={t("cardModal.dragToReorderField", {
 							name: fieldDisplayName,
 						})}
-						title={t("taskModal.dragToReorderField", {
+						title={t("cardModal.dragToReorderField", {
 							name: fieldDisplayName,
 						})}
 					>
@@ -130,10 +130,10 @@ export const SortableCustomFieldRow: React.FC<SortableCustomFieldRowProps> = ({
 								disabled={index === 0}
 								onClick={() => onMove(index, "up")}
 								className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-input)] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
-								aria-label={t("taskModal.moveFieldUp", {
+								aria-label={t("cardModal.moveFieldUp", {
 									name: fieldDisplayName,
 								})}
-								title={t("taskModal.moveFieldUp", {
+								title={t("cardModal.moveFieldUp", {
 									name: fieldDisplayName,
 								})}
 							>
@@ -145,10 +145,10 @@ export const SortableCustomFieldRow: React.FC<SortableCustomFieldRowProps> = ({
 								disabled={index === total - 1}
 								onClick={() => onMove(index, "down")}
 								className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-input)] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
-								aria-label={t("taskModal.moveFieldDown", {
+								aria-label={t("cardModal.moveFieldDown", {
 									name: fieldDisplayName,
 								})}
-								title={t("taskModal.moveFieldDown", {
+								title={t("cardModal.moveFieldDown", {
 									name: fieldDisplayName,
 								})}
 							>
@@ -165,17 +165,17 @@ export const SortableCustomFieldRow: React.FC<SortableCustomFieldRowProps> = ({
 									? "bg-blue-600/10 text-blue-500 border border-blue-500/30 font-bold"
 									: "text-[var(--text-secondary)] hover:text-blue-500 hover:bg-[var(--bg-input)]"
 							}`}
-							title={t("taskModal.editOptionsTooltip")}
+							title={t("cardModal.editOptionsTooltip")}
 						>
 							<Settings className="w-3.5 h-3.5" />
-							<span>{t("taskModal.editOptions")}</span>
+							<span>{t("cardModal.editOptions")}</span>
 						</button>
 					)}
 					<button
 						type="button"
 						onClick={() => onRemove(field.id, field.name)}
 						className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-						title={t("taskModal.removeField")}
+						title={t("cardModal.removeField")}
 					>
 						<Trash2 className="w-4 h-4" />
 					</button>

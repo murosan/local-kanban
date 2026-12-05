@@ -1,11 +1,11 @@
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CardModal } from "./components/CardModal";
 import { ColumnManagerModal } from "./components/ColumnManagerModal";
-import { CreateTaskModal } from "./components/CreateTaskModal";
-import { DuplicateTaskModal } from "./components/DuplicateTaskModal";
+import { CreateCardModal } from "./components/CreateCardModal";
+import { DuplicateCardModal } from "./components/DuplicateCardModal";
 import { Header } from "./components/Header";
 import { KanbanBoard } from "./components/KanbanBoard";
-import { TaskModal } from "./components/TaskModal";
 import { ThemeModal } from "./components/ThemeModal";
 import {
 	ToastContainer,
@@ -14,27 +14,27 @@ import {
 } from "./components/Toast";
 import { useI18n } from "./i18n/useI18n";
 import {
-	createTask,
-	deleteTask,
-	duplicateTask,
+	createCard,
+	deleteCard,
+	duplicateCard,
 	fetchBoardConfig,
+	fetchCardById,
+	fetchCards,
 	fetchTags,
-	fetchTaskById,
-	fetchTasks,
 	rebuildCache,
 	saveBoardConfig,
-	updateTask,
+	updateCard,
 } from "./services/api";
 import type {
 	BoardConfig,
 	BoardLane,
+	Card,
 	Column,
 	ColumnSettings,
 	CustomFieldDef,
-	SubtaskRef,
-	Task,
+	SubcardRef,
 	ThemeConfig,
-} from "./types/task";
+} from "./types/card";
 import {
 	archiveColumnInConfig,
 	moveColumnInLaneByOffset,
@@ -62,7 +62,7 @@ import { applyThemeToDocumentRoot } from "./utils/customTheme";
 export const App: React.FC = () => {
 	const { language, t } = useI18n();
 	const [config, setConfig] = useState<BoardConfig | null>(null);
-	const [tasks, setTasks] = useState<Task[]>([]);
+	const [cards, setCards] = useState<Card[]>([]);
 	const [availableTags, setAvailableTags] = useState<string[]>([]);
 	const [searchQuery, setSearchQuery] = useState("");
 	const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -72,20 +72,20 @@ export const App: React.FC = () => {
 
 	// Modal States
 	const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-	const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+	const [isCardModalOpen, setIsCardModalOpen] = useState(false);
 	const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
 	const [isColumnModalOpen, setIsColumnModalOpen] = useState(false);
 	const [duplicateTarget, setDuplicateTarget] = useState<{
-		task: Task;
+		card: Card;
 		openAfterDuplicate: boolean;
 	} | null>(null);
 
-	const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+	const [selectedCard, setSelectedCard] = useState<Card | null>(null);
 	const [initialColumnId, setInitialColumnId] = useState<string>("");
 	const loadRequestIdRef = useRef(0);
 	const cardResolveRequestIdRef = useRef(0);
 	const hasResolvedInitialRouteRef = useRef(false);
-	const tasksRef = useRef<Task[]>([]);
+	const cardsRef = useRef<Card[]>([]);
 	const configRef = useRef<BoardConfig | null>(null);
 	const lastCommittedConfigRef = useRef<BoardConfig | null>(null);
 	const configSaveVersionRef = useRef(0);
@@ -107,9 +107,9 @@ export const App: React.FC = () => {
 		const requestId = ++loadRequestIdRef.current;
 		setIsSyncing(true);
 		try {
-			const [cfg, taskList, tagList] = await Promise.all([
+			const [cfg, cardList, tagList] = await Promise.all([
 				fetchBoardConfig(),
-				fetchTasks(debouncedQuery),
+				fetchCards(debouncedQuery),
 				fetchTags(),
 			]);
 			if (requestId !== loadRequestIdRef.current) {
@@ -118,10 +118,10 @@ export const App: React.FC = () => {
 			configSaveVersionRef.current++;
 			configRef.current = cfg;
 			lastCommittedConfigRef.current = cfg;
-			const nextTasks = taskList || [];
-			tasksRef.current = nextTasks;
+			const nextCards = cardList || [];
+			cardsRef.current = nextCards;
 			setConfig(cfg);
-			setTasks(nextTasks);
+			setCards(nextCards);
 			setAvailableTags(tagList || []);
 
 			if (cfg.theme?.name) {
@@ -178,12 +178,12 @@ export const App: React.FC = () => {
 	}, [loadData]);
 
 	const openCard = useCallback(
-		(task: Task, options?: { syncUrl?: boolean; replace?: boolean }) => {
+		(card: Card, options?: { syncUrl?: boolean; replace?: boolean }) => {
 			cardResolveRequestIdRef.current++;
-			setSelectedTask(task);
-			setIsTaskModalOpen(true);
+			setSelectedCard(card);
+			setIsCardModalOpen(true);
 			if (options?.syncUrl !== false) {
-				navigateToCard(task.id, { replace: options?.replace });
+				navigateToCard(card.id, { replace: options?.replace });
 			}
 		},
 		[],
@@ -192,8 +192,8 @@ export const App: React.FC = () => {
 	const closeCardModal = useCallback(
 		(options?: { syncUrl?: boolean; replace?: boolean }) => {
 			cardResolveRequestIdRef.current++;
-			setIsTaskModalOpen(false);
-			setSelectedTask(null);
+			setIsCardModalOpen(false);
+			setSelectedCard(null);
 			if (options?.syncUrl !== false) {
 				navigateToBoard({ replace: options?.replace });
 			}
@@ -204,26 +204,26 @@ export const App: React.FC = () => {
 	const openCardByIdFromUrl = useCallback(
 		async (cardId: string) => {
 			const requestId = ++cardResolveRequestIdRef.current;
-			const cached = tasksRef.current.find((item) => item.id === cardId);
+			const cached = cardsRef.current.find((item) => item.id === cardId);
 			if (cached) {
-				setSelectedTask(cached);
-				setIsTaskModalOpen(true);
+				setSelectedCard(cached);
+				setIsCardModalOpen(true);
 				return;
 			}
 			try {
-				const fetched = await fetchTaskById(cardId);
+				const fetched = await fetchCardById(cardId);
 				if (requestId !== cardResolveRequestIdRef.current) {
 					return;
 				}
-				setSelectedTask(fetched);
-				setIsTaskModalOpen(true);
+				setSelectedCard(fetched);
+				setIsCardModalOpen(true);
 			} catch (err) {
 				if (requestId !== cardResolveRequestIdRef.current) {
 					return;
 				}
 				console.error("Failed to open card from URL:", err);
-				setIsTaskModalOpen(false);
-				setSelectedTask(null);
+				setIsCardModalOpen(false);
+				setSelectedCard(null);
 				navigateToBoard({ replace: true });
 				addToast(t("common.cardNotFound"), "error");
 			}
@@ -231,7 +231,7 @@ export const App: React.FC = () => {
 		[addToast, t],
 	);
 
-	// Resolve card ID from initial URL once board config/tasks are loaded
+	// Resolve card ID from initial URL once board config/cards are loaded
 	useEffect(() => {
 		if (!config || hasResolvedInitialRouteRef.current) {
 			return;
@@ -262,9 +262,9 @@ export const App: React.FC = () => {
 	// Keep document title synchronized with the currently open card
 	useEffect(() => {
 		document.title = formatDocumentTitle(
-			isTaskModalOpen ? selectedTask?.title : null,
+			isCardModalOpen ? selectedCard?.title : null,
 		);
-	}, [isTaskModalOpen, selectedTask?.title]);
+	}, [isCardModalOpen, selectedCard?.title]);
 
 	const handleRebuildDb = async () => {
 		setIsRebuilding(true);
@@ -287,51 +287,51 @@ export const App: React.FC = () => {
 		setIsCreateModalOpen(true);
 	};
 
-	const handleCreateTask = async (data: {
+	const handleCreateCard = async (data: {
 		title: string;
 		column_id: string;
 	}) => {
 		try {
-			const createdTask = await createTask({
+			const createdCard = await createCard({
 				title: data.title,
 				column_id: data.column_id,
 			});
 			addToast(t("common.created"), "success");
 			await loadData();
 			setIsCreateModalOpen(false);
-			openCard(createdTask);
+			openCard(createdCard);
 		} catch (err) {
-			console.error("Error creating task:", err);
+			console.error("Error creating card:", err);
 			addToast(t("common.createFailed"), "error");
 			throw err;
 		}
 	};
 
-	const handleCardClick = (task: Task) => {
-		openCard(task);
+	const handleCardClick = (card: Card) => {
+		openCard(card);
 	};
 
-	const handleSaveTask = async (
-		taskData: Partial<Task>,
+	const handleSaveCard = async (
+		cardData: Partial<Card>,
 		options?: { silent?: boolean },
 	) => {
 		const defaultColumnId = getDefaultActiveColumnId(config?.columns ?? []);
 		try {
-			if (taskData.id) {
-				const updatedTask = await updateTask(taskData.id, taskData);
-				setSelectedTask((prev) =>
-					prev && prev.id === updatedTask.id ? updatedTask : prev,
+			if (cardData.id) {
+				const updatedCard = await updateCard(cardData.id, cardData);
+				setSelectedCard((prev) =>
+					prev && prev.id === updatedCard.id ? updatedCard : prev,
 				);
 				if (!options?.silent) {
 					addToast(t("common.saved"), "success");
 				}
 			} else {
-				await createTask({
-					title: taskData.title || t("common.untitled"),
-					column_id: taskData.column_id || defaultColumnId,
-					tags: taskData.tags,
-					custom_fields: taskData.custom_fields,
-					content: taskData.content,
+				await createCard({
+					title: cardData.title || t("common.untitled"),
+					column_id: cardData.column_id || defaultColumnId,
+					tags: cardData.tags,
+					custom_fields: cardData.custom_fields,
+					content: cardData.content,
 				});
 				if (!options?.silent) {
 					addToast(t("common.created"), "success");
@@ -339,7 +339,7 @@ export const App: React.FC = () => {
 			}
 			await loadData();
 		} catch (err) {
-			console.error("Error saving task:", err);
+			console.error("Error saving card:", err);
 			if (!options?.silent) {
 				addToast(t("common.saveFailed"), "error");
 			}
@@ -347,45 +347,45 @@ export const App: React.FC = () => {
 		}
 	};
 
-	const handleSubtaskToggle = async (subtask: Task) => {
-		const parentTask = tasks.find(
+	const handleSubcardToggle = async (subcard: Card) => {
+		const parentCard = cards.find(
 			(t) =>
-				t.subtask_details?.some((s) => s.id === subtask.id) ||
-				t.subtasks?.some((s) => s.id === subtask.id) ||
-				(subtask.parent_id && t.id === subtask.parent_id),
+				t.subcard_details?.some((s) => s.id === subcard.id) ||
+				t.subcards?.some((s) => s.id === subcard.id) ||
+				(subcard.parent_id && t.id === subcard.parent_id),
 		);
-		if (!parentTask) return;
+		if (!parentCard) return;
 
-		const existingSubRefs: SubtaskRef[] =
-			parentTask.subtasks && parentTask.subtasks.length > 0
-				? [...parentTask.subtasks]
-				: (parentTask.subtask_details || []).map((s) => ({
+		const existingSubRefs: SubcardRef[] =
+			parentCard.subcards && parentCard.subcards.length > 0
+				? [...parentCard.subcards]
+				: (parentCard.subcard_details || []).map((s) => ({
 						id: s.id,
 						completed: Boolean(s.completed),
 					}));
 
-		const targetRef = existingSubRefs.find((s) => s.id === subtask.id);
-		let newSubtasks: SubtaskRef[];
+		const targetRef = existingSubRefs.find((s) => s.id === subcard.id);
+		let newSubcards: SubcardRef[];
 		if (targetRef) {
-			newSubtasks = existingSubRefs.map((s) =>
-				s.id === subtask.id ? { ...s, completed: !s.completed } : s,
+			newSubcards = existingSubRefs.map((s) =>
+				s.id === subcard.id ? { ...s, completed: !s.completed } : s,
 			);
 		} else {
-			newSubtasks = [...existingSubRefs, { id: subtask.id, completed: true }];
+			newSubcards = [...existingSubRefs, { id: subcard.id, completed: true }];
 		}
 
 		try {
-			await updateTask(parentTask.id, { subtasks: newSubtasks });
+			await updateCard(parentCard.id, { subcards: newSubcards });
 			await loadData();
 		} catch (err) {
-			console.error("Failed to toggle subtask:", err);
-			addToast(t("common.subtaskUpdateFailed"), "error");
+			console.error("Failed to toggle subcard:", err);
+			addToast(t("common.subcardUpdateFailed"), "error");
 		}
 	};
 
-	const handleAddSubtask = async (parentId: string, title: string) => {
+	const handleAddSubcard = async (parentId: string, title: string) => {
 		try {
-			await createTask({
+			await createCard({
 				parent_id: parentId,
 				title,
 				column_id: "",
@@ -393,18 +393,18 @@ export const App: React.FC = () => {
 			addToast(t("common.created"), "success");
 			await loadData();
 		} catch (err) {
-			console.error("Failed to create subtask:", err);
-			addToast(t("common.subtaskCreateFailed"), "error");
+			console.error("Failed to create subcard:", err);
+			addToast(t("common.subcardCreateFailed"), "error");
 		}
 	};
 
 	const handleChecklistItemToggle = async (
-		task: Task,
+		card: Card,
 		fieldId: string,
 		itemId: string,
 	) => {
-		if (!task.custom_fields) return;
-		const newCustomFields = task.custom_fields.map((cf) => {
+		if (!card.custom_fields) return;
+		const newCustomFields = card.custom_fields.map((cf) => {
 			const match =
 				cf.id === fieldId || cf.field_id === fieldId || cf.name === fieldId;
 			if (match && cf.type === "checklist") {
@@ -422,14 +422,14 @@ export const App: React.FC = () => {
 		});
 
 		// Optimistic UI update
-		setTasks((prev) =>
+		setCards((prev) =>
 			prev.map((t) =>
-				t.id === task.id ? { ...t, custom_fields: newCustomFields } : t,
+				t.id === card.id ? { ...t, custom_fields: newCustomFields } : t,
 			),
 		);
 
 		try {
-			await updateTask(task.id, { custom_fields: newCustomFields });
+			await updateCard(card.id, { custom_fields: newCustomFields });
 			await loadData();
 		} catch (err) {
 			console.error("Failed to toggle checklist item:", err);
@@ -439,24 +439,24 @@ export const App: React.FC = () => {
 	};
 
 	const handleOpenDuplicateModal = (
-		task: Task,
+		card: Card,
 		options?: { openAfterDuplicate?: boolean },
 	) => {
 		setDuplicateTarget({
-			task,
+			card,
 			openAfterDuplicate: Boolean(options?.openAfterDuplicate),
 		});
 	};
 
-	const handleDuplicateTask = async (
-		task: Task,
+	const handleDuplicateCard = async (
+		card: Card,
 		payload: { title: string; column_id: string },
 	): Promise<boolean> => {
 		const shouldOpenAfterDuplicate = Boolean(
 			duplicateTarget?.openAfterDuplicate,
 		);
 		try {
-			const duplicated = await duplicateTask(task.id, {
+			const duplicated = await duplicateCard(card.id, {
 				title: payload.title,
 				column_id: payload.column_id,
 			});
@@ -467,7 +467,7 @@ export const App: React.FC = () => {
 			}
 			return true;
 		} catch (err) {
-			console.error("Error duplicating task:", err);
+			console.error("Error duplicating card:", err);
 			addToast(
 				t("common.duplicateFailed") || "Failed to duplicate card",
 				"error",
@@ -476,13 +476,13 @@ export const App: React.FC = () => {
 		}
 	};
 
-	const handleDeleteTask = async (id: string) => {
+	const handleDeleteCard = async (id: string) => {
 		try {
-			await deleteTask(id);
+			await deleteCard(id);
 			addToast(t("common.deleted"), "info");
 			await loadData();
 		} catch (err) {
-			console.error("Error deleting task:", err);
+			console.error("Error deleting card:", err);
 			addToast(t("common.deleteFailed"), "error");
 		}
 	};
@@ -499,21 +499,21 @@ export const App: React.FC = () => {
 			const fallbackColumnId =
 				getDefaultActiveColumnId(newColumns) || newColumns[0].id;
 
-			// Reassign orphan tasks across ALL tasks (including hidden/archived columns and when search is active)
-			const allCurrentTasks = await fetchTasks(undefined, {
+			// Reassign orphan cards across ALL cards (including hidden/archived columns and when search is active)
+			const allCurrentCards = await fetchCards(undefined, {
 				includeHidden: true,
 				includeArchived: true,
 			});
-			const orphanTasks = allCurrentTasks.filter(
+			const orphanCards = allCurrentCards.filter(
 				(t) => t.column_id && !validColumnIds.has(t.column_id),
 			);
-			for (const t of orphanTasks) {
+			for (const t of orphanCards) {
 				try {
-					await updateTask(t.id, {
+					await updateCard(t.id, {
 						column_id: fallbackColumnId,
 					});
 				} catch (err) {
-					console.error(`Failed to reassign task ${t.id}:`, err);
+					console.error(`Failed to reassign card ${t.id}:`, err);
 				}
 			}
 
@@ -796,15 +796,15 @@ export const App: React.FC = () => {
 					columns={config.columns}
 					lanes={config.lanes}
 					customFields={config.custom_fields}
-					tasks={tasks}
+					cards={cards}
 					hasActiveSearch={debouncedQuery.trim().length > 0}
-					onTaskUpdated={loadData}
-					onTasksChange={setTasks}
+					onCardUpdated={loadData}
+					onCardsChange={setCards}
 					onCardClick={handleCardClick}
-					onSubtaskToggle={handleSubtaskToggle}
-					onAddSubtask={handleAddSubtask}
+					onSubcardToggle={handleSubcardToggle}
+					onAddSubcard={handleAddSubcard}
 					onChecklistItemToggle={handleChecklistItemToggle}
-					onDuplicateTask={(task) => handleOpenDuplicateModal(task)}
+					onDuplicateCard={(card) => handleOpenDuplicateModal(card)}
 					onAddCard={(columnId) => handleOpenNewCardModal(columnId)}
 					onUpdateColumnSettings={handleUpdateColumnSettings}
 					onMoveLane={handleMoveLane}
@@ -819,44 +819,44 @@ export const App: React.FC = () => {
 
 			{/* Simple Create Card Modal */}
 			{isCreateModalOpen && (
-				<CreateTaskModal
+				<CreateCardModal
 					isOpen={isCreateModalOpen}
 					columns={config.columns}
 					initialColumnId={initialColumnId}
 					onClose={() => setIsCreateModalOpen(false)}
-					onSave={handleCreateTask}
+					onSave={handleCreateCard}
 				/>
 			)}
 
 			{/* Detail / Edit Modal */}
-			{isTaskModalOpen && (
-				<TaskModal
-					isOpen={isTaskModalOpen}
-					task={selectedTask}
+			{isCardModalOpen && (
+				<CardModal
+					isOpen={isCardModalOpen}
+					card={selectedCard}
 					columns={config.columns}
 					initialColumnId={initialColumnId}
 					customFields={config.custom_fields}
 					availableTags={availableTags}
-					allTasks={tasks}
+					allCards={cards}
 					onClose={() => closeCardModal()}
-					onSave={handleSaveTask}
+					onSave={handleSaveCard}
 					onRefresh={loadData}
-					onDuplicate={(task) =>
-						handleOpenDuplicateModal(task, { openAfterDuplicate: true })
+					onDuplicate={(card) =>
+						handleOpenDuplicateModal(card, { openAfterDuplicate: true })
 					}
-					onDelete={handleDeleteTask}
-					onOpenTask={(task) => openCard(task)}
+					onDelete={handleDeleteCard}
+					onOpenCard={(card) => openCard(card)}
 				/>
 			)}
 
 			{/* Duplicate Card Modal */}
 			{duplicateTarget && (
-				<DuplicateTaskModal
+				<DuplicateCardModal
 					isOpen={true}
-					task={duplicateTarget.task}
+					card={duplicateTarget.card}
 					columns={config.columns}
 					onClose={() => setDuplicateTarget(null)}
-					onDuplicate={handleDuplicateTask}
+					onDuplicate={handleDuplicateCard}
 				/>
 			)}
 

@@ -1,4 +1,4 @@
-import type { ThemeConfig } from "../types/task";
+import type { ThemeConfig } from "../types/card";
 
 export interface RgbColor {
 	r: number;

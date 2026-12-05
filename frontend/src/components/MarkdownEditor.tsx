@@ -45,8 +45,8 @@ import {
 } from "lucide-react";
 import { useI18n } from "../i18n/useI18n";
 import { copyTextToClipboard } from "../utils/copyCommand";
+import { toggleChecklistCheckboxAtLine } from "../utils/markdownChecklist";
 import { applyTabIndent } from "../utils/markdownIndent";
-import { toggleTaskCheckboxAtLine } from "../utils/markdownTask";
 import { extractHeadings, type TocItem } from "../utils/toc";
 
 export interface ChangeOptions {
@@ -481,14 +481,16 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 				const lineStart = value.lastIndexOf("\n", start - 1) + 1;
 				const lineText = value.substring(lineStart, start);
 
-				const taskMatch = lineText.match(/^(\s*[-*+]\s+\[[ xX]\]\s*)(.*)$/);
+				const checklistMatch = lineText.match(
+					/^(\s*[-*+]\s+\[[ xX]\]\s*)(.*)$/,
+				);
 				const bulletMatch = lineText.match(/^(\s*[-*+]\s+)(.*)$/);
 				const numberMatch = lineText.match(/^(\s*)(\d+)\.\s+(.*)$/);
 				const quoteMatch = lineText.match(/^(\s*>\s*)(.*)$/);
 
-				if (taskMatch) {
+				if (checklistMatch) {
 					e.preventDefault();
-					const [, prefix, rest] = taskMatch;
+					const [, prefix, rest] = checklistMatch;
 					if (rest.trim() === "") {
 						const newValue =
 							value.substring(0, lineStart) + value.substring(start);
@@ -678,8 +680,8 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 		}
 	};
 
-	const handleToggleTaskByLineNumber = (lineNum?: number) => {
-		const updated = toggleTaskCheckboxAtLine(value, lineNum);
+	const handleToggleChecklistByLineNumber = (lineNum?: number) => {
+		const updated = toggleChecklistCheckboxAtLine(value, lineNum);
 		if (updated !== null) {
 			onChange(updated, { immediate: true });
 		}
@@ -1165,10 +1167,10 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 												h6: renderHeading(6, "h6"),
 												li({ node, children, className, ...props }) {
 													const lineNum = node?.position?.start?.line;
-													const isTaskItem =
+													const isChecklistItem =
 														className?.includes("task-list-item");
 
-													if (isTaskItem && lineNum) {
+													if (isChecklistItem && lineNum) {
 														return (
 															<li
 																{...props}
@@ -1183,7 +1185,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 																	) {
 																		e.preventDefault();
 																		e.stopPropagation();
-																		handleToggleTaskByLineNumber(lineNum);
+																		handleToggleChecklistByLineNumber(lineNum);
 																	}
 																}}
 															>

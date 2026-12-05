@@ -29,7 +29,7 @@ import {
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/useI18n";
-import type { CustomFieldValue, LinkItem } from "../../types/task";
+import type { CustomFieldValue, LinkItem } from "../../types/card";
 import {
 	createLinkItem,
 	getLinkDisplayText,
@@ -138,7 +138,7 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 	const displayText = getLinkDisplayText(item);
 	const itemDisplayName =
 		displayText.trim() ||
-		t("taskModal.linkItemFallbackName", { index: index + 1 });
+		t("cardModal.linkItemFallbackName", { index: index + 1 });
 	const linkElementId = `${modalInstanceId}-link-${fieldId}-${item.id}`;
 
 	if (isEditing && editingItem) {
@@ -169,7 +169,7 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 								onFinishEdit();
 							}
 						}}
-						placeholder={t("taskModal.linkLabelPlaceholder")}
+						placeholder={t("cardModal.linkLabelPlaceholder")}
 						className="sm:w-1/3 px-2.5 py-1.5 text-xs bg-[var(--bg-input)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-blue-500"
 					/>
 					<input
@@ -194,7 +194,7 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 								prev ? { ...prev, touched: true } : null,
 							);
 							if (invalid) {
-								onAnnounceValidationError(t("taskModal.invalidUrlError"));
+								onAnnounceValidationError(t("cardModal.invalidUrlError"));
 							}
 						}}
 						onKeyDown={(e) => {
@@ -203,7 +203,7 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 								onFinishEdit();
 							}
 						}}
-						placeholder={t("taskModal.linkUrlPlaceholder")}
+						placeholder={t("cardModal.linkUrlPlaceholder")}
 						className={`flex-1 px-2.5 py-1.5 text-xs bg-[var(--bg-input)] border rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none ${
 							isEditUrlInvalid
 								? "border-rose-500 focus:border-rose-500"
@@ -217,7 +217,7 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 						className="flex items-center space-x-1.5 text-[11px] text-rose-500 font-medium"
 					>
 						<AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-						<span>{t("taskModal.invalidUrlError")}</span>
+						<span>{t("cardModal.invalidUrlError")}</span>
 					</p>
 				)}
 				<div className="flex items-center justify-end gap-1.5">
@@ -226,7 +226,7 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 						onClick={onCancelEdit}
 						className="px-2 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg transition-colors cursor-pointer"
 					>
-						{t("taskModal.cancel")}
+						{t("cardModal.cancel")}
 					</button>
 					<button
 						type="button"
@@ -234,14 +234,14 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 						className="inline-flex items-center space-x-1 px-2.5 py-1 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors cursor-pointer"
 					>
 						<Check className="w-3.5 h-3.5" aria-hidden="true" />
-						<span>{t("taskModal.doneEditLink")}</span>
+						<span>{t("cardModal.doneEditLink")}</span>
 					</button>
 					<button
 						type="button"
 						onClick={() => onRemove(item.id)}
 						className="p-1 text-[var(--text-muted)] hover:text-rose-500 rounded transition-colors cursor-pointer"
-						aria-label={t("taskModal.removeLink")}
-						title={t("taskModal.removeLink")}
+						aria-label={t("cardModal.removeLink")}
+						title={t("cardModal.removeLink")}
 					>
 						<X className="w-3.5 h-3.5" aria-hidden="true" />
 					</button>
@@ -268,10 +268,10 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 					{...(isReorderable ? attributes : undefined)}
 					{...(isReorderable ? listeners : undefined)}
 					className="drag-handle nested-drag-handle cursor-grab active:cursor-grabbing text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-input)] focus-visible:bg-[var(--bg-input)] disabled:opacity-30 disabled:cursor-not-allowed p-0.5 rounded transition-colors shrink-0"
-					aria-label={t("taskModal.dragToReorderLinkItem", {
+					aria-label={t("cardModal.dragToReorderLinkItem", {
 						name: itemDisplayName,
 					})}
-					title={t("taskModal.dragToReorderLinkItem", {
+					title={t("cardModal.dragToReorderLinkItem", {
 						name: itemDisplayName,
 					})}
 				>
@@ -299,7 +299,7 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 					>
 						<Link2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 						<span className="truncate">
-							{displayText || t("taskModal.emptyLink")}
+							{displayText || t("cardModal.emptyLink")}
 						</span>
 					</span>
 				)}
@@ -309,7 +309,7 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 				{item.url.trim() && (
 					<CopyButton
 						targetId={linkElementId}
-						ariaLabel={t("taskModal.copyLink", {
+						ariaLabel={t("cardModal.copyLink", {
 							name: displayText,
 						})}
 						size="md"
@@ -319,8 +319,8 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 					type="button"
 					onClick={() => onStartEdit(item)}
 					className="min-w-6 min-h-6 inline-flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-blue-500 hover:bg-[var(--bg-input)] transition-colors cursor-pointer"
-					aria-label={t("taskModal.editLink")}
-					title={t("taskModal.editLink")}
+					aria-label={t("cardModal.editLink")}
+					title={t("cardModal.editLink")}
 				>
 					<Pencil className="w-3.5 h-3.5" aria-hidden="true" />
 				</button>
@@ -332,10 +332,10 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 							disabled={index === 0}
 							onClick={() => onMove(index, "up")}
 							className="min-w-6 min-h-6 inline-flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-input)] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
-							aria-label={t("taskModal.moveLinkItemUp", {
+							aria-label={t("cardModal.moveLinkItemUp", {
 								name: itemDisplayName,
 							})}
-							title={t("taskModal.moveLinkItemUp", {
+							title={t("cardModal.moveLinkItemUp", {
 								name: itemDisplayName,
 							})}
 						>
@@ -347,10 +347,10 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 							disabled={index === total - 1}
 							onClick={() => onMove(index, "down")}
 							className="min-w-6 min-h-6 inline-flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-input)] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
-							aria-label={t("taskModal.moveLinkItemDown", {
+							aria-label={t("cardModal.moveLinkItemDown", {
 								name: itemDisplayName,
 							})}
-							title={t("taskModal.moveLinkItemDown", {
+							title={t("cardModal.moveLinkItemDown", {
 								name: itemDisplayName,
 							})}
 						>
@@ -362,8 +362,8 @@ const SortableLinkItem: React.FC<SortableLinkItemProps> = ({
 					type="button"
 					onClick={() => onRemove(item.id)}
 					className="min-w-6 min-h-6 inline-flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-					aria-label={t("taskModal.removeLink")}
-					title={t("taskModal.removeLink")}
+					aria-label={t("cardModal.removeLink")}
+					title={t("cardModal.removeLink")}
 				>
 					<X className="w-3.5 h-3.5" aria-hidden="true" />
 				</button>
@@ -474,7 +474,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 
 	const getItemDisplayName = (item: LinkItem, index: number) =>
 		getLinkDisplayText(item).trim() ||
-		t("taskModal.linkItemFallbackName", { index: index + 1 });
+		t("cardModal.linkItemFallbackName", { index: index + 1 });
 
 	const handleMoveItem = (index: number, direction: "up" | "down") => {
 		const delta = direction === "up" ? -1 : 1;
@@ -485,7 +485,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 		const movedItem = reordered[targetIndex];
 		onUpdateLinks(reordered);
 		announce(
-			t("taskModal.linkItemMovedAnnouncement", {
+			t("cardModal.linkItemMovedAnnouncement", {
 				name: getItemDisplayName(movedItem, targetIndex),
 				position: targetIndex + 1,
 				total: reordered.length,
@@ -535,7 +535,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 		if (newIndex !== -1) {
 			const movedItem = reordered[newIndex];
 			announce(
-				t("taskModal.linkItemMovedAnnouncement", {
+				t("cardModal.linkItemMovedAnnouncement", {
 					name: getItemDisplayName(movedItem, newIndex),
 					position: newIndex + 1,
 					total: reordered.length,
@@ -560,7 +560,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 		if (activeIndex !== -1) {
 			const activeItem = linkItems[activeIndex];
 			announce(
-				t("taskModal.linkItemMoveCancelled", {
+				t("cardModal.linkItemMoveCancelled", {
 					name: getItemDisplayName(activeItem, activeIndex),
 				}),
 			);
@@ -577,7 +577,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 		const newItem = createLinkItem(newUrl, newLabel);
 		if (!newItem) {
 			setNewTouched(true);
-			onAnnounceValidationError(t("taskModal.invalidUrlError"));
+			onAnnounceValidationError(t("cardModal.invalidUrlError"));
 			newLinkUrlInputRef.current?.focus();
 			return;
 		}
@@ -607,7 +607,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 		const safeUrl = getSafeUrl(editingItem.url);
 		if (!safeUrl) {
 			setEditingItem((prev) => (prev ? { ...prev, touched: true } : null));
-			onAnnounceValidationError(t("taskModal.invalidUrlError"));
+			onAnnounceValidationError(t("cardModal.invalidUrlError"));
 			editLinkUrlInputRef.current?.focus();
 			return;
 		}
@@ -634,8 +634,8 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 			? getLinkDisplayText(targetItem) || targetItem.url
 			: "";
 		const confirmMessage = linkName
-			? t("taskModal.removeLinkConfirm", { name: linkName })
-			: t("taskModal.removeLinkConfirmGeneric");
+			? t("cardModal.removeLinkConfirm", { name: linkName })
+			: t("cardModal.removeLinkConfirmGeneric");
 		if (!confirm(confirmMessage)) {
 			return;
 		}
@@ -691,7 +691,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 				</DndContext>
 			) : (
 				<p className="text-xs text-[var(--text-muted)] italic py-1 text-center">
-					{t("taskModal.noLinks")}
+					{t("cardModal.noLinks")}
 				</p>
 			)}
 
@@ -708,7 +708,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 								handleAdd();
 							}
 						}}
-						placeholder={t("taskModal.linkLabelPlaceholder")}
+						placeholder={t("cardModal.linkLabelPlaceholder")}
 						className="sm:w-1/3 px-2.5 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-blue-500"
 					/>
 					<input
@@ -732,7 +732,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 							const invalid = !isValidUrl(newUrl);
 							setNewTouched(true);
 							if (invalid) {
-								onAnnounceValidationError(t("taskModal.invalidUrlError"));
+								onAnnounceValidationError(t("cardModal.invalidUrlError"));
 							}
 						}}
 						onKeyDown={(e) => {
@@ -741,7 +741,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 								handleAdd();
 							}
 						}}
-						placeholder={t("taskModal.linkUrlPlaceholder")}
+						placeholder={t("cardModal.linkUrlPlaceholder")}
 						className={`flex-1 px-2.5 py-1.5 text-xs bg-[var(--bg-surface)] border rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none ${
 							isNewUrlInvalid
 								? "border-rose-500 focus:border-rose-500"
@@ -754,7 +754,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 						disabled={!newUrl.trim()}
 						className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg shrink-0 disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
 					>
-						{t("taskModal.addLinkItem")}
+						{t("cardModal.addLinkItem")}
 					</button>
 				</div>
 				{isNewUrlInvalid && (
@@ -763,7 +763,7 @@ export const LinkFieldEditor: React.FC<LinkFieldEditorProps> = ({
 						className="flex items-center space-x-1.5 text-[11px] text-rose-500 font-medium"
 					>
 						<AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-						<span>{t("taskModal.invalidUrlError")}</span>
+						<span>{t("cardModal.invalidUrlError")}</span>
 					</p>
 				)}
 			</div>

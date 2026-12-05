@@ -61,8 +61,10 @@ yarn-error.log*
 tmp/
 scratch/
 
-# Local Kanban Task Markdown Files
+# Local Kanban Card Markdown Files
+cards/*
+!cards/.gitkeep
+cards.prod/*
+!cards.prod/.gitkeep
 tasks/*
-!tasks/.gitkeep
 tasks.prod/*
-!tasks.prod/.gitkeep

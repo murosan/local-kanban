@@ -23,8 +23,8 @@ func TestStoreCRUD(t *testing.T) {
 		t.Fatalf("failed to init store: %v", err)
 	}
 
-	task := &model.Task{
-		Title:    "Test Task 1",
+	card := &model.Card{
+		Title:    "Test Card 1",
 		ColumnID: "col-todo",
 		Rank:     "0|m",
 		Tags:     []string{"go", "test"},
@@ -32,55 +32,55 @@ func TestStoreCRUD(t *testing.T) {
 	}
 
 	// 1. Create
-	if err := store.SaveTask(task); err != nil {
-		t.Fatalf("failed to save task: %v", err)
+	if err := store.SaveCard(card); err != nil {
+		t.Fatalf("failed to save card: %v", err)
 	}
 
-	if task.ID == "" {
+	if card.ID == "" {
 		t.Errorf("expected generated ID, got empty string")
 	}
 
 	// 2. Read
-	tasks, err := store.GetAllTasks()
+	cards, err := store.GetAllCards()
 	if err != nil {
-		t.Fatalf("failed to get tasks: %v", err)
+		t.Fatalf("failed to get cards: %v", err)
 	}
-	if len(tasks) != 1 {
-		t.Fatalf("expected 1 task, got %d", len(tasks))
+	if len(cards) != 1 {
+		t.Fatalf("expected 1 card, got %d", len(cards))
 	}
-	if tasks[0].Title != "Test Task 1" {
-		t.Errorf("expected Title 'Test Task 1', got '%s'", tasks[0].Title)
+	if cards[0].Title != "Test Card 1" {
+		t.Errorf("expected Title 'Test Card 1', got '%s'", cards[0].Title)
 	}
-	if tasks[0].Content != "## Details\n- Test item" {
+	if cards[0].Content != "## Details\n- Test item" {
 		t.Errorf("content mismatch")
 	}
 
 	// 3. Update
-	tasks[0].ColumnID = "col-in-progress"
-	tasks[0].Rank = "0|t"
-	if err := store.SaveTask(tasks[0]); err != nil {
-		t.Fatalf("failed to update task: %v", err)
+	cards[0].ColumnID = "col-in-progress"
+	cards[0].Rank = "0|t"
+	if err := store.SaveCard(cards[0]); err != nil {
+		t.Fatalf("failed to update card: %v", err)
 	}
 
-	updatedTask, err := store.GetTaskByID(task.ID)
+	updatedCard, err := store.GetCardByID(card.ID)
 	if err != nil {
-		t.Fatalf("failed to get task by ID: %v", err)
+		t.Fatalf("failed to get card by ID: %v", err)
 	}
-	if updatedTask.ColumnID != "col-in-progress" {
-		t.Errorf("expected ColumnID 'col-in-progress', got '%s'", updatedTask.ColumnID)
+	if updatedCard.ColumnID != "col-in-progress" {
+		t.Errorf("expected ColumnID 'col-in-progress', got '%s'", updatedCard.ColumnID)
 	}
 
 	// 4. Delete
-	if err := store.DeleteTask(task.ID); err != nil {
-		t.Fatalf("failed to delete task: %v", err)
+	if err := store.DeleteCard(card.ID); err != nil {
+		t.Fatalf("failed to delete card: %v", err)
 	}
 
-	tasksAfterDelete, err := store.GetAllTasks()
+	cardsAfterDelete, err := store.GetAllCards()
 	if err != nil {
-		t.Fatalf("failed to list tasks after delete: %v", err)
+		t.Fatalf("failed to list cards after delete: %v", err)
 	}
-	if len(tasksAfterDelete) != 0 {
-		t.Errorf("expected 0 tasks after delete, got %d", len(tasksAfterDelete))
+	if len(cardsAfterDelete) != 0 {
+		t.Errorf("expected 0 cards after delete, got %d", len(cardsAfterDelete))
 	}
 }
 
@@ -223,42 +223,42 @@ func TestBoardConfigColumnSettingsRoundTrip(t *testing.T) {
 		)
 	}
 
-	// Ensure columns with show_cards=false remain visible to task queries so counts & search work
-	doneTask := &model.Task{Title: "Finished Task", ColumnID: "col-done", Rank: "0|a"}
-	if err := store.SaveTask(doneTask); err != nil {
-		t.Fatalf("SaveTask failed: %v", err)
+	// Ensure columns with show_cards=false remain visible to card queries so counts & search work
+	doneCard := &model.Card{Title: "Finished Card", ColumnID: "col-done", Rank: "0|a"}
+	if err := store.SaveCard(doneCard); err != nil {
+		t.Fatalf("SaveCard failed: %v", err)
 	}
-	visibleTasks, err := store.GetVisibleTasks()
+	visibleCards, err := store.GetVisibleCards()
 	if err != nil {
-		t.Fatalf("GetVisibleTasks failed: %v", err)
+		t.Fatalf("GetVisibleCards failed: %v", err)
 	}
-	if len(visibleTasks) != 1 || visibleTasks[0].ID != doneTask.ID {
+	if len(visibleCards) != 1 || visibleCards[0].ID != doneCard.ID {
 		t.Errorf(
-			"expected task in column with show_cards=false to remain in GetVisibleTasks, got %+v",
-			visibleTasks,
+			"expected card in column with show_cards=false to remain in GetVisibleCards, got %+v",
+			visibleCards,
 		)
 	}
 }
 
-func TestGetAllTasksEmpty(t *testing.T) {
+func TestGetAllCardsEmpty(t *testing.T) {
 	tmpDir := t.TempDir()
 	store, err := NewStore(tmpDir)
 	if err != nil {
 		t.Fatalf("failed to init store: %v", err)
 	}
 
-	tasks, err := store.GetAllTasks()
+	cards, err := store.GetAllCards()
 	if err != nil {
-		t.Fatalf("GetAllTasks failed: %v", err)
+		t.Fatalf("GetAllCards failed: %v", err)
 	}
-	if tasks == nil {
-		t.Errorf("expected non-nil tasks slice, got nil")
+	if cards == nil {
+		t.Errorf("expected non-nil cards slice, got nil")
 	}
-	if len(tasks) != 0 {
-		t.Errorf("expected 0 tasks, got %d", len(tasks))
+	if len(cards) != 0 {
+		t.Errorf("expected 0 cards, got %d", len(cards))
 	}
 
-	data, err := json.Marshal(tasks)
+	data, err := json.Marshal(cards)
 	if err != nil {
 		t.Fatalf("json.Marshal failed: %v", err)
 	}
@@ -267,7 +267,7 @@ func TestGetAllTasksEmpty(t *testing.T) {
 	}
 }
 
-func TestGetVisibleTasksAndColumnFiltering(t *testing.T) {
+func TestGetVisibleCardsAndColumnFiltering(t *testing.T) {
 	tmpDir := t.TempDir()
 	store, err := NewStore(tmpDir)
 	if err != nil {
@@ -287,30 +287,30 @@ func TestGetVisibleTasksAndColumnFiltering(t *testing.T) {
 		t.Fatalf("failed to save board config: %v", err)
 	}
 
-	// 2. Create tasks in various columns
-	t1 := &model.Task{Title: "Task Todo", ColumnID: "col-todo", Rank: "0|a"}
-	t2 := &model.Task{Title: "Task Hidden", ColumnID: "col-hidden", Rank: "0|b"}
-	t3 := &model.Task{Title: "Task Deleted Col", ColumnID: "col-deleted", Rank: "0|c"}
-	t4 := &model.Task{Title: "Task Done", ColumnID: "col-done", Rank: "0|d"}
+	// 2. Create cards in various columns
+	t1 := &model.Card{Title: "Card Todo", ColumnID: "col-todo", Rank: "0|a"}
+	t2 := &model.Card{Title: "Card Hidden", ColumnID: "col-hidden", Rank: "0|b"}
+	t3 := &model.Card{Title: "Card Deleted Col", ColumnID: "col-deleted", Rank: "0|c"}
+	t4 := &model.Card{Title: "Card Done", ColumnID: "col-done", Rank: "0|d"}
 
-	for _, task := range []*model.Task{t1, t2, t3, t4} {
-		if err := store.SaveTask(task); err != nil {
-			t.Fatalf("failed to save task %s: %v", task.Title, err)
+	for _, card := range []*model.Card{t1, t2, t3, t4} {
+		if err := store.SaveCard(card); err != nil {
+			t.Fatalf("failed to save card %s: %v", card.Title, err)
 		}
 	}
 
-	// 3. Test GetVisibleTasks without cache
-	visTasks, err := store.GetVisibleTasks()
+	// 3. Test GetVisibleCards without cache
+	visCards, err := store.GetVisibleCards()
 	if err != nil {
-		t.Fatalf("GetVisibleTasks failed: %v", err)
+		t.Fatalf("GetVisibleCards failed: %v", err)
 	}
-	if len(visTasks) != 2 {
-		t.Fatalf("expected 2 visible tasks, got %d", len(visTasks))
+	if len(visCards) != 2 {
+		t.Fatalf("expected 2 visible cards, got %d", len(visCards))
 	}
-	expectedTitles := map[string]bool{"Task Todo": true, "Task Done": true}
-	for _, vt := range visTasks {
+	expectedTitles := map[string]bool{"Card Todo": true, "Card Done": true}
+	for _, vt := range visCards {
 		if !expectedTitles[vt.Title] {
-			t.Errorf("unexpected task in visible list: %s", vt.Title)
+			t.Errorf("unexpected card in visible list: %s", vt.Title)
 		}
 	}
 
@@ -327,49 +327,49 @@ func TestGetVisibleTasksAndColumnFiltering(t *testing.T) {
 		t.Fatalf("failed to sync cache: %v", err)
 	}
 
-	// 5. Test GetVisibleTasks with cache
-	visTasksCache, err := store.GetVisibleTasks()
+	// 5. Test GetVisibleCards with cache
+	visCardsCache, err := store.GetVisibleCards()
 	if err != nil {
-		t.Fatalf("GetVisibleTasks with cache failed: %v", err)
+		t.Fatalf("GetVisibleCards with cache failed: %v", err)
 	}
-	if len(visTasksCache) != 2 {
-		t.Fatalf("expected 2 visible tasks with cache, got %d", len(visTasksCache))
+	if len(visCardsCache) != 2 {
+		t.Fatalf("expected 2 visible cards with cache, got %d", len(visCardsCache))
 	}
-	for _, vt := range visTasksCache {
+	for _, vt := range visCardsCache {
 		if !expectedTitles[vt.Title] {
-			t.Errorf("unexpected task in visible list with cache: %s", vt.Title)
+			t.Errorf("unexpected card in visible list with cache: %s", vt.Title)
 		}
 	}
 
-	// 6. Test GetTasksByColumnID with cache
-	todoTasks, err := store.GetTasksByColumnID("col-todo")
+	// 6. Test GetCardsByColumnID with cache
+	todoCards, err := store.GetCardsByColumnID("col-todo")
 	if err != nil {
-		t.Fatalf("GetTasksByColumnID failed: %v", err)
+		t.Fatalf("GetCardsByColumnID failed: %v", err)
 	}
-	if len(todoTasks) != 1 || todoTasks[0].Title != "Task Todo" {
-		t.Errorf("expected 1 task ('Task Todo') for col-todo, got %v", todoTasks)
+	if len(todoCards) != 1 || todoCards[0].Title != "Card Todo" {
+		t.Errorf("expected 1 card ('Card Todo') for col-todo, got %v", todoCards)
 	}
 
 	// 7. Hidden/deleted column direct query should return empty
-	hiddenTasks, err := store.GetTasksByColumnID("col-deleted")
+	hiddenCards, err := store.GetCardsByColumnID("col-deleted")
 	if err != nil {
-		t.Fatalf("GetTasksByColumnID for deleted col failed: %v", err)
+		t.Fatalf("GetCardsByColumnID for deleted col failed: %v", err)
 	}
-	if len(hiddenTasks) != 0 {
-		t.Errorf("expected 0 tasks for deleted col, got %d", len(hiddenTasks))
+	if len(hiddenCards) != 0 {
+		t.Errorf("expected 0 cards for deleted col, got %d", len(hiddenCards))
 	}
 }
 
-func TestLegacyTaskCustomFieldsMigration(t *testing.T) {
+func TestLegacyCardCustomFieldsMigration(t *testing.T) {
 	tmpDir := t.TempDir()
 	store, err := NewStore(tmpDir)
 	if err != nil {
 		t.Fatalf("failed to init store: %v", err)
 	}
 
-	legacyTaskMD := `---
-id: task-legacy-1
-title: Legacy Task
+	legacyCardMD := `---
+id: card-legacy-1
+title: Legacy Card
 column_id: col-todo
 rank: 0|a
 custom_fields:
@@ -381,25 +381,25 @@ custom_fields:
 
 Body content
 `
-	taskPath := filepath.Join(tmpDir, "legacy_task.md")
-	if err := os.WriteFile(taskPath, []byte(legacyTaskMD), 0o644); err != nil {
-		t.Fatalf("failed to write legacy task file: %v", err)
+	cardPath := filepath.Join(tmpDir, "legacy_card.md")
+	if err := os.WriteFile(cardPath, []byte(legacyCardMD), 0o644); err != nil {
+		t.Fatalf("failed to write legacy card file: %v", err)
 	}
 
-	task, err := store.GetTaskByID("task-legacy-1")
+	card, err := store.GetCardByID("card-legacy-1")
 	if err != nil {
-		t.Fatalf("failed to read legacy task: %v", err)
+		t.Fatalf("failed to read legacy card: %v", err)
 	}
 
-	if task.Version != model.CurrentTaskVersion {
-		t.Errorf("expected task version %d, got %d", model.CurrentTaskVersion, task.Version)
+	if card.Version != model.CurrentCardVersion {
+		t.Errorf("expected card version %d, got %d", model.CurrentCardVersion, card.Version)
 	}
 
-	if len(task.CustomFields) != 1 {
-		t.Fatalf("expected 1 custom field in array, got %d", len(task.CustomFields))
+	if len(card.CustomFields) != 1 {
+		t.Fatalf("expected 1 custom field in array, got %d", len(card.CustomFields))
 	}
 
-	cf := task.CustomFields[0]
+	cf := card.CustomFields[0]
 	if cf.ID != "cf-priority" || cf.Value != "High" {
 		t.Errorf("unexpected custom field migrated: %+v", cf)
 	}
@@ -417,36 +417,36 @@ func TestChecklistCustomField(t *testing.T) {
 		{"id": "item-2", "text": "Implement backend", "completed": false},
 	}
 
-	task := &model.Task{
-		Title:    "Checklist Test Task",
+	card := &model.Card{
+		Title:    "Checklist Test Card",
 		ColumnID: "col-todo",
 		Rank:     "0|m",
 		CustomFields: []model.CustomFieldValue{
 			{
 				ID:      "cf-checklist-1",
-				Name:    "Subtasks",
+				Name:    "Subcards",
 				Type:    model.FieldTypeChecklist,
 				Value:   checklistItems,
 				Enabled: true,
 			},
 		},
-		Content: "Task with checklist field",
+		Content: "Card with checklist field",
 	}
 
-	if err := store.SaveTask(task); err != nil {
-		t.Fatalf("failed to save task with checklist: %v", err)
+	if err := store.SaveCard(card); err != nil {
+		t.Fatalf("failed to save card with checklist: %v", err)
 	}
 
-	loadedTask, err := store.GetTaskByID(task.ID)
+	loadedCard, err := store.GetCardByID(card.ID)
 	if err != nil {
-		t.Fatalf("failed to get task: %v", err)
+		t.Fatalf("failed to get card: %v", err)
 	}
 
-	if len(loadedTask.CustomFields) != 1 {
-		t.Fatalf("expected 1 custom field, got %d", len(loadedTask.CustomFields))
+	if len(loadedCard.CustomFields) != 1 {
+		t.Fatalf("expected 1 custom field, got %d", len(loadedCard.CustomFields))
 	}
 
-	cf := loadedTask.CustomFields[0]
+	cf := loadedCard.CustomFields[0]
 	if cf.Type != model.FieldTypeChecklist {
 		t.Errorf("expected type %s, got %s", model.FieldTypeChecklist, cf.Type)
 	}
@@ -473,8 +473,8 @@ func TestLinkListCustomField(t *testing.T) {
 		{ID: "link-2", URL: "vscode://file/workspace/app.go"},
 	}
 
-	task := &model.Task{
-		Title:    "Link List Test Task",
+	card := &model.Card{
+		Title:    "Link List Test Card",
 		ColumnID: "col-todo",
 		Rank:     "0|m",
 		CustomFields: []model.CustomFieldValue{
@@ -486,23 +486,23 @@ func TestLinkListCustomField(t *testing.T) {
 				Enabled: true,
 			},
 		},
-		Content: "Task with multiple links",
+		Content: "Card with multiple links",
 	}
 
-	if err := store.SaveTask(task); err != nil {
-		t.Fatalf("failed to save task with link list: %v", err)
+	if err := store.SaveCard(card); err != nil {
+		t.Fatalf("failed to save card with link list: %v", err)
 	}
 
-	loadedTask, err := store.GetTaskByID(task.ID)
+	loadedCard, err := store.GetCardByID(card.ID)
 	if err != nil {
-		t.Fatalf("failed to get task: %v", err)
+		t.Fatalf("failed to get card: %v", err)
 	}
 
-	if len(loadedTask.CustomFields) != 1 {
-		t.Fatalf("expected 1 custom field, got %d", len(loadedTask.CustomFields))
+	if len(loadedCard.CustomFields) != 1 {
+		t.Fatalf("expected 1 custom field, got %d", len(loadedCard.CustomFields))
 	}
 
-	cf := loadedTask.CustomFields[0]
+	cf := loadedCard.CustomFields[0]
 	if cf.Type != model.FieldTypeLink {
 		t.Errorf("expected type %s, got %s", model.FieldTypeLink, cf.Type)
 	}
@@ -530,7 +530,7 @@ func TestLinkListCustomField(t *testing.T) {
 	}
 }
 
-func TestSubtasksCRUDAndCascade(t *testing.T) {
+func TestSubcardsCRUDAndCascade(t *testing.T) {
 	tmpDir := t.TempDir()
 	store, err := NewStore(tmpDir)
 	if err != nil {
@@ -545,49 +545,49 @@ func TestSubtasksCRUDAndCascade(t *testing.T) {
 	defer func() { _ = c.Close() }()
 	store.SetCache(c)
 
-	parent := &model.Task{
-		Title:    "Parent Task",
+	parent := &model.Card{
+		Title:    "Parent Card",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
 		Content:  "Parent content",
 	}
-	if err := store.SaveTask(parent); err != nil {
+	if err := store.SaveCard(parent); err != nil {
 		t.Fatalf("failed to save parent: %v", err)
 	}
 
-	sub1 := &model.Task{
+	sub1 := &model.Card{
 		ParentID: parent.ID,
-		Title:    "Subtask 1",
+		Title:    "Subcard 1",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
-		Content:  "Subtask 1 content",
+		Content:  "Subcard 1 content",
 	}
-	if err := store.SaveTask(sub1); err != nil {
+	if err := store.SaveCard(sub1); err != nil {
 		t.Fatalf("failed to save sub1: %v", err)
 	}
 
-	sub2 := &model.Task{
+	sub2 := &model.Card{
 		ParentID: parent.ID,
-		Title:    "Subtask 2",
+		Title:    "Subcard 2",
 		ColumnID: "col-done",
 		Rank:     "0|b",
-		Content:  "Subtask 2 content",
+		Content:  "Subcard 2 content",
 	}
-	if err := store.SaveTask(sub2); err != nil {
+	if err := store.SaveCard(sub2); err != nil {
 		t.Fatalf("failed to save sub2: %v", err)
 	}
 
-	// Verify GetSubtasksByParentID
-	subtasks, err := store.GetSubtasksByParentID(parent.ID)
+	// Verify GetSubcardsByParentID
+	subcards, err := store.GetSubcardsByParentID(parent.ID)
 	if err != nil {
-		t.Fatalf("failed to get subtasks: %v", err)
+		t.Fatalf("failed to get subcards: %v", err)
 	}
-	if len(subtasks) != 2 {
-		t.Fatalf("expected 2 subtasks, got %d", len(subtasks))
+	if len(subcards) != 2 {
+		t.Fatalf("expected 2 subcards, got %d", len(subcards))
 	}
 
-	// Verify subtask markdown file contains parent_id
-	loadedSub1, err := store.GetTaskByID(sub1.ID)
+	// Verify subcard markdown file contains parent_id
+	loadedSub1, err := store.GetCardByID(sub1.ID)
 	if err != nil {
 		t.Fatalf("failed to get sub1: %v", err)
 	}
@@ -596,17 +596,17 @@ func TestSubtasksCRUDAndCascade(t *testing.T) {
 	}
 
 	// Cascade delete parent
-	if err := store.DeleteTask(parent.ID); err != nil {
+	if err := store.DeleteCard(parent.ID); err != nil {
 		t.Fatalf("failed to delete parent: %v", err)
 	}
 
-	// Verify parent and all subtasks are deleted
-	allTasks, err := store.GetAllTasks()
+	// Verify parent and all subcards are deleted
+	allCards, err := store.GetAllCards()
 	if err != nil {
-		t.Fatalf("failed to get all tasks: %v", err)
+		t.Fatalf("failed to get all cards: %v", err)
 	}
-	if len(allTasks) != 0 {
-		t.Errorf("expected 0 tasks after cascade delete, got %d", len(allTasks))
+	if len(allCards) != 0 {
+		t.Errorf("expected 0 cards after cascade delete, got %d", len(allCards))
 	}
 }
 
@@ -623,48 +623,48 @@ func TestValidateParentID(t *testing.T) {
 	}
 
 	// 1. Non-existent parent
-	if err := store.ValidateParentID("task-1", "non-existent-id"); err == nil {
+	if err := store.ValidateParentID("card-1", "non-existent-id"); err == nil {
 		t.Error("expected error for non-existent parent, got nil")
 	}
 
 	// 2. Self parent
-	if err := store.ValidateParentID("task-1", "task-1"); err == nil {
+	if err := store.ValidateParentID("card-1", "card-1"); err == nil {
 		t.Error("expected error for self-parent, got nil")
 	}
 
-	// Create root tasks A and B
-	taskA := &model.Task{Title: "Task A", ColumnID: "col-todo", Rank: "0|a"}
-	if err := store.SaveTask(taskA); err != nil {
-		t.Fatalf("failed to save taskA: %v", err)
+	// Create root cards A and B
+	cardA := &model.Card{Title: "Card A", ColumnID: "col-todo", Rank: "0|a"}
+	if err := store.SaveCard(cardA); err != nil {
+		t.Fatalf("failed to save cardA: %v", err)
 	}
-	taskB := &model.Task{Title: "Task B", ColumnID: "col-todo", Rank: "0|b"}
-	if err := store.SaveTask(taskB); err != nil {
-		t.Fatalf("failed to save taskB: %v", err)
+	cardB := &model.Card{Title: "Card B", ColumnID: "col-todo", Rank: "0|b"}
+	if err := store.SaveCard(cardB); err != nil {
+		t.Fatalf("failed to save cardB: %v", err)
 	}
 
 	// Valid parent setting: B is parent of A
-	if err := store.ValidateParentID(taskA.ID, taskB.ID); err != nil {
+	if err := store.ValidateParentID(cardA.ID, cardB.ID); err != nil {
 		t.Errorf("expected valid parent setting, got %v", err)
 	}
 
-	// Make sub1 a subtask of taskA
-	sub1 := &model.Task{ParentID: taskA.ID, Title: "Sub 1", ColumnID: "col-todo", Rank: "0|a"}
-	if err := store.SaveTask(sub1); err != nil {
+	// Make sub1 a subcard of cardA
+	sub1 := &model.Card{ParentID: cardA.ID, Title: "Sub 1", ColumnID: "col-todo", Rank: "0|a"}
+	if err := store.SaveCard(sub1); err != nil {
 		t.Fatalf("failed to save sub1: %v", err)
 	}
 
-	// 3. Multi-level nesting: setting sub1 as parent of taskB should fail (sub1 is already a subtask)
-	if err := store.ValidateParentID(taskB.ID, sub1.ID); err == nil {
-		t.Error("expected error when setting a subtask as parent, got nil")
+	// 3. Multi-level nesting: setting sub1 as parent of cardB should fail (sub1 is already a subcard)
+	if err := store.ValidateParentID(cardB.ID, sub1.ID); err == nil {
+		t.Error("expected error when setting a subcard as parent, got nil")
 	}
 
-	// 4. Task with existing subtasks cannot become a subtask of another task: taskA has sub1, so taskA cannot have parent taskB
-	if err := store.ValidateParentID(taskA.ID, taskB.ID); err == nil {
-		t.Error("expected error when task with subtasks tries to become a subtask, got nil")
+	// 4. Card with existing subcards cannot become a subcard of another card: cardA has sub1, so cardA cannot have parent cardB
+	if err := store.ValidateParentID(cardA.ID, cardB.ID); err == nil {
+		t.Error("expected error when card with subcards tries to become a subcard, got nil")
 	}
 }
 
-func TestGetSubtasksByParentID_UnlistedSubtasks(t *testing.T) {
+func TestGetSubcardsByParentID_UnlistedSubcards(t *testing.T) {
 	tmpDir := t.TempDir()
 	store, err := NewStore(tmpDir)
 	if err != nil {
@@ -679,58 +679,58 @@ func TestGetSubtasksByParentID_UnlistedSubtasks(t *testing.T) {
 	defer func() { _ = c.Close() }()
 	store.SetCache(c)
 
-	parent := &model.Task{
-		Title:    "Parent Task",
+	parent := &model.Card{
+		Title:    "Parent Card",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
 		Content:  "Parent content",
 	}
-	if err := store.SaveTask(parent); err != nil {
+	if err := store.SaveCard(parent); err != nil {
 		t.Fatalf("failed to save parent: %v", err)
 	}
 
-	sub1 := &model.Task{
+	sub1 := &model.Card{
 		ParentID: parent.ID,
-		Title:    "Subtask 1",
+		Title:    "Subcard 1",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
 	}
-	if err := store.SaveTask(sub1); err != nil {
+	if err := store.SaveCard(sub1); err != nil {
 		t.Fatalf("failed to save sub1: %v", err)
 	}
 
-	// Register sub1 in parent.Subtasks
-	parent.Subtasks = []model.SubtaskRef{
+	// Register sub1 in parent.Subcards
+	parent.Subcards = []model.SubcardRef{
 		{ID: sub1.ID, Completed: false},
 	}
-	if err := store.SaveTask(parent); err != nil {
+	if err := store.SaveCard(parent); err != nil {
 		t.Fatalf("failed to update parent with sub1: %v", err)
 	}
 
-	// sub2 has parent_id set, but is not yet in parent.Subtasks (e.g. linked via existing card)
-	sub2 := &model.Task{
+	// sub2 has parent_id set, but is not yet in parent.Subcards (e.g. linked via existing card)
+	sub2 := &model.Card{
 		ParentID: parent.ID,
-		Title:    "Subtask 2 (linked existing)",
+		Title:    "Subcard 2 (linked existing)",
 		ColumnID: "col-todo",
 		Rank:     "0|b",
 	}
-	if err := store.SaveTask(sub2); err != nil {
+	if err := store.SaveCard(sub2); err != nil {
 		t.Fatalf("failed to save sub2: %v", err)
 	}
 
-	subtasks, err := store.GetSubtasksByParentID(parent.ID)
+	subcards, err := store.GetSubcardsByParentID(parent.ID)
 	if err != nil {
-		t.Fatalf("failed to get subtasks: %v", err)
+		t.Fatalf("failed to get subcards: %v", err)
 	}
-	if len(subtasks) != 2 {
+	if len(subcards) != 2 {
 		t.Fatalf(
-			"expected 2 subtasks even when sub2 is not yet listed in parent.Subtasks, got %d",
-			len(subtasks),
+			"expected 2 subcards even when sub2 is not yet listed in parent.Subcards, got %d",
+			len(subcards),
 		)
 	}
 }
 
-func TestGetTaskByIDPreservesContentWithCache(t *testing.T) {
+func TestGetCardByIDPreservesContentWithCache(t *testing.T) {
 	tmpDir := t.TempDir()
 	store, err := NewStore(tmpDir)
 	if err != nil {
@@ -744,106 +744,106 @@ func TestGetTaskByIDPreservesContentWithCache(t *testing.T) {
 	defer func() { _ = c.Close() }()
 	store.SetCache(c)
 
-	task := &model.Task{
-		Title:    "Body Preservation Task",
+	card := &model.Card{
+		Title:    "Body Preservation Card",
 		ColumnID: "col-todo",
 		Rank:     "0|i0000i",
 		Content:  "# Details\n\nImportant markdown body that must never be lost.",
 	}
-	if err := store.SaveTask(task); err != nil {
-		t.Fatalf("failed to save task: %v", err)
+	if err := store.SaveCard(card); err != nil {
+		t.Fatalf("failed to save card: %v", err)
 	}
 
-	loaded, err := store.GetTaskByID(task.ID)
+	loaded, err := store.GetCardByID(card.ID)
 	if err != nil {
-		t.Fatalf("GetTaskByID failed: %v", err)
+		t.Fatalf("GetCardByID failed: %v", err)
 	}
-	if loaded.Content != task.Content {
-		t.Fatalf("expected content %q, got %q", task.Content, loaded.Content)
+	if loaded.Content != card.Content {
+		t.Fatalf("expected content %q, got %q", card.Content, loaded.Content)
 	}
 
 	// Simulate partial update (e.g. moving column without touching Content)
 	loaded.ColumnID = "col-done"
-	if err := store.SaveTask(loaded); err != nil {
-		t.Fatalf("failed to save updated task: %v", err)
+	if err := store.SaveCard(loaded); err != nil {
+		t.Fatalf("failed to save updated card: %v", err)
 	}
 
-	reloaded, err := store.GetTaskByID(task.ID)
+	reloaded, err := store.GetCardByID(card.ID)
 	if err != nil {
-		t.Fatalf("GetTaskByID after update failed: %v", err)
+		t.Fatalf("GetCardByID after update failed: %v", err)
 	}
-	if reloaded.Content != task.Content {
+	if reloaded.Content != card.Content {
 		t.Fatalf(
 			"expected content preserved after update %q, got %q",
-			task.Content,
+			card.Content,
 			reloaded.Content,
 		)
 	}
 
 	// Clearing content must also clear summary in cache
 	reloaded.Content = ""
-	if err := store.SaveTask(reloaded); err != nil {
+	if err := store.SaveCard(reloaded); err != nil {
 		t.Fatalf("failed to save cleared content: %v", err)
 	}
-	cachedTasks, err := store.GetVisibleTasks()
+	cachedCards, err := store.GetVisibleCards()
 	if err != nil {
-		t.Fatalf("GetVisibleTasks failed: %v", err)
+		t.Fatalf("GetVisibleCards failed: %v", err)
 	}
-	if len(cachedTasks) != 1 || cachedTasks[0].Summary != "" {
-		t.Fatalf("expected cleared summary after clearing content, got %+v", cachedTasks)
+	if len(cachedCards) != 1 || cachedCards[0].Summary != "" {
+		t.Fatalf("expected cleared summary after clearing content, got %+v", cachedCards)
 	}
 }
 
-func TestDeleteTaskCascadeWithoutCache(t *testing.T) {
+func TestDeleteCardCascadeWithoutCache(t *testing.T) {
 	tmpDir := t.TempDir()
 	store, err := NewStore(tmpDir)
 	if err != nil {
 		t.Fatalf("failed to init store: %v", err)
 	}
 
-	parent := &model.Task{Title: "Parent", ColumnID: "col-todo", Rank: "0|a"}
-	if err := store.SaveTask(parent); err != nil {
+	parent := &model.Card{Title: "Parent", ColumnID: "col-todo", Rank: "0|a"}
+	if err := store.SaveCard(parent); err != nil {
 		t.Fatalf("failed to save parent: %v", err)
 	}
 
-	// Subtask only linked via ParentID (not listed in parent.Subtasks)
-	unlistedChild := &model.Task{
+	// Subcard only linked via ParentID (not listed in parent.Subcards)
+	unlistedChild := &model.Card{
 		ParentID: parent.ID,
 		Title:    "Unlisted Child",
 		ColumnID: "col-todo",
 		Rank:     "0|b",
 	}
-	if err := store.SaveTask(unlistedChild); err != nil {
+	if err := store.SaveCard(unlistedChild); err != nil {
 		t.Fatalf("failed to save child: %v", err)
 	}
 
-	if err := store.DeleteTask(parent.ID); err != nil {
-		t.Fatalf("DeleteTask failed: %v", err)
+	if err := store.DeleteCard(parent.ID); err != nil {
+		t.Fatalf("DeleteCard failed: %v", err)
 	}
 
-	remaining, err := store.GetAllTasks()
+	remaining, err := store.GetAllCards()
 	if err != nil {
-		t.Fatalf("GetAllTasks failed: %v", err)
+		t.Fatalf("GetAllCards failed: %v", err)
 	}
 	if len(remaining) != 0 {
 		t.Fatalf(
-			"expected 0 remaining tasks after cascade delete without cache, got %d",
+			"expected 0 remaining cards after cascade delete without cache, got %d",
 			len(remaining),
 		)
 	}
 }
 
-func TestParseTaskContentCRLFAndUnversionedSubtasks(t *testing.T) {
-	raw := "---\r\nid: task-unversioned\r\ntitle: Unversioned\r\ncolumn_id: col-todo\r\nrank: 0|a\r\nsubtasks:\r\n  - id: sub-1\r\n    completed: true\r\n---\r\n\r\nLine 1\r\nLine 2"
-	task, err := parseTaskContent(raw)
+func TestParseCardContentCRLFAndUnversionedSubcards(t *testing.T) {
+	raw := "---\r\nid: card-unversioned\r\ntitle: Unversioned\r\ncolumn_id: col-todo\r\nrank: 0|a\r\nsubcards:\r\n  - id: sub-1\r\n    completed: true\r\n---\r\n\r\nLine 1\r\nLine 2"
+	card, err := parseCardContent(raw)
 	if err != nil {
-		t.Fatalf("parseTaskContent failed: %v", err)
+		t.Fatalf("parseCardContent failed: %v", err)
 	}
-	if len(task.Subtasks) != 1 || task.Subtasks[0].ID != "sub-1" || !task.Subtasks[0].Completed {
-		t.Errorf("expected subtasks preserved on unversioned task, got %+v", task.Subtasks)
+	if len(card.Subcards) != 1 || card.Subcards[0].ID != "sub-1" || !card.Subcards[0].Completed {
+		t.Errorf("expected subcards preserved on unversioned card, got %+v", card.Subcards)
 	}
-	if task.Content != "Line 1\nLine 2" {
-		t.Errorf("expected normalized content 'Line 1\\nLine 2', got %q", task.Content)
+	if card.Content != "Line 1\nLine 2" {
+		t.Errorf("expected normalized content 'Line 1\\nLine 2', got %q", card.Content)
 	}
 }
 
@@ -881,42 +881,42 @@ func TestConcurrentGetVisibleColumnIDsWithLegacyConfig(t *testing.T) {
 	}
 }
 
-func TestInsertSubtaskLinkAfter(t *testing.T) {
+func TestInsertSubcardLinkAfter(t *testing.T) {
 	tmpDir := t.TempDir()
 	store, err := NewStore(tmpDir)
 	if err != nil {
 		t.Fatalf("failed to init store: %v", err)
 	}
 
-	parent := &model.Task{
+	parent := &model.Card{
 		Title:    "Parent",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
-		Subtasks: []model.SubtaskRef{
+		Subcards: []model.SubcardRef{
 			{ID: "sub-1", Completed: true},
 			{ID: "sub-2", Completed: false},
 		},
 	}
-	if err := store.SaveTask(parent); err != nil {
+	if err := store.SaveCard(parent); err != nil {
 		t.Fatalf("failed to save parent: %v", err)
 	}
 
-	if err := store.InsertSubtaskLinkAfter(parent.ID, "sub-1", "sub-1-copy", true); err != nil {
-		t.Fatalf("InsertSubtaskLinkAfter failed: %v", err)
+	if err := store.InsertSubcardLinkAfter(parent.ID, "sub-1", "sub-1-copy", true); err != nil {
+		t.Fatalf("InsertSubcardLinkAfter failed: %v", err)
 	}
 
-	reloaded, err := store.GetTaskByID(parent.ID)
+	reloaded, err := store.GetCardByID(parent.ID)
 	if err != nil {
-		t.Fatalf("GetTaskByID failed: %v", err)
+		t.Fatalf("GetCardByID failed: %v", err)
 	}
-	if len(reloaded.Subtasks) != 3 {
-		t.Fatalf("expected 3 subtasks, got %d", len(reloaded.Subtasks))
+	if len(reloaded.Subcards) != 3 {
+		t.Fatalf("expected 3 subcards, got %d", len(reloaded.Subcards))
 	}
-	if reloaded.Subtasks[0].ID != "sub-1" ||
-		reloaded.Subtasks[1].ID != "sub-1-copy" ||
-		!reloaded.Subtasks[1].Completed ||
-		reloaded.Subtasks[2].ID != "sub-2" {
-		t.Errorf("unexpected subtask order: %+v", reloaded.Subtasks)
+	if reloaded.Subcards[0].ID != "sub-1" ||
+		reloaded.Subcards[1].ID != "sub-1-copy" ||
+		!reloaded.Subcards[1].Completed ||
+		reloaded.Subcards[2].ID != "sub-2" {
+		t.Errorf("unexpected subcard order: %+v", reloaded.Subcards)
 	}
 }
 
@@ -972,38 +972,38 @@ func TestArchivedColumnsAndBoardLanesPersistence(t *testing.T) {
 		t.Errorf("unexpected second lane: %+v", loaded.Lanes[1])
 	}
 
-	_ = store.SaveTask(&model.Task{Title: "T-Todo", ColumnID: "col-todo", Rank: "0|a"})
-	_ = store.SaveTask(&model.Task{Title: "T-Hidden", ColumnID: "col-hidden", Rank: "0|b"})
-	_ = store.SaveTask(&model.Task{Title: "T-Archived", ColumnID: "col-archived", Rank: "0|c"})
-	_ = store.SaveTask(&model.Task{Title: "T-Done", ColumnID: "col-done", Rank: "0|d"})
+	_ = store.SaveCard(&model.Card{Title: "T-Todo", ColumnID: "col-todo", Rank: "0|a"})
+	_ = store.SaveCard(&model.Card{Title: "T-Hidden", ColumnID: "col-hidden", Rank: "0|b"})
+	_ = store.SaveCard(&model.Card{Title: "T-Archived", ColumnID: "col-archived", Rank: "0|c"})
+	_ = store.SaveCard(&model.Card{Title: "T-Done", ColumnID: "col-done", Rank: "0|d"})
 
-	visibleTasks, err := store.GetVisibleTasks()
+	visibleCards, err := store.GetVisibleCards()
 	if err != nil {
-		t.Fatalf("GetVisibleTasks failed: %v", err)
+		t.Fatalf("GetVisibleCards failed: %v", err)
 	}
-	if len(visibleTasks) != 2 {
-		t.Fatalf("expected 2 board-visible tasks, got %d", len(visibleTasks))
+	if len(visibleCards) != 2 {
+		t.Fatalf("expected 2 board-visible cards, got %d", len(visibleCards))
 	}
 
-	activeTasks, err := store.GetActiveTasks()
+	activeCards, err := store.GetActiveCards()
 	if err != nil {
-		t.Fatalf("GetActiveTasks failed: %v", err)
+		t.Fatalf("GetActiveCards failed: %v", err)
 	}
-	if len(activeTasks) != 3 {
+	if len(activeCards) != 3 {
 		t.Fatalf(
-			"expected 3 active tasks (including hidden, excluding archived), got %d",
-			len(activeTasks),
+			"expected 3 active cards (including hidden, excluding archived), got %d",
+			len(activeCards),
 		)
 	}
 
-	allDefinedTasks, err := store.GetTasksByColumnFilter(true, true)
+	allDefinedCards, err := store.GetCardsByColumnFilter(true, true)
 	if err != nil {
-		t.Fatalf("GetTasksByColumnFilter failed: %v", err)
+		t.Fatalf("GetCardsByColumnFilter failed: %v", err)
 	}
-	if len(allDefinedTasks) != 4 {
+	if len(allDefinedCards) != 4 {
 		t.Fatalf(
-			"expected 4 tasks when including hidden and archived, got %d",
-			len(allDefinedTasks),
+			"expected 4 cards when including hidden and archived, got %d",
+			len(allDefinedCards),
 		)
 	}
 }

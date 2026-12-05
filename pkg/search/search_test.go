@@ -24,16 +24,16 @@ func TestSearchEngine(t *testing.T) {
 	}
 	defer func() { _ = c.Close() }()
 
-	task := &model.Task{
-		ID:        "task-unique-123",
-		Title:     "SQLite FTS5 検索テストタスク",
+	card := &model.Card{
+		ID:        "card-unique-123",
+		Title:     "SQLite FTS5 検索テストカード",
 		ColumnID:  "col-todo",
 		Rank:      "0|h",
 		Tags:      []string{"search"},
 		CreatedAt: time.Now().UTC(),
 		UpdatedAt: time.Now().UTC(),
-		FilePath:  filepath.Join(tmpDir, "task1.md"),
-		Content:   "## 詳細\nこのタスクは SQLite FTS5 と LIKE 検索の動作確認用です。",
+		FilePath:  filepath.Join(tmpDir, "card1.md"),
+		Content:   "## 詳細\nこのカードは SQLite FTS5 と LIKE 検索の動作確認用です。",
 		CustomFields: []model.CustomFieldValue{
 			{
 				ID:      "cf-assignee",
@@ -52,8 +52,8 @@ func TestSearchEngine(t *testing.T) {
 			},
 		},
 	}
-	if err := c.UpsertTask(task); err != nil {
-		t.Fatalf("failed to upsert task: %v", err)
+	if err := c.UpsertCard(card); err != nil {
+		t.Fatalf("failed to upsert card: %v", err)
 	}
 
 	engine := NewEngine(c)
@@ -63,8 +63,8 @@ func TestSearchEngine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("search failed: %v", err)
 	}
-	if len(ids) == 0 || ids[0] != "task-unique-123" {
-		t.Errorf("expected ['task-unique-123'] for 'FTS5', got %v", ids)
+	if len(ids) == 0 || ids[0] != "card-unique-123" {
+		t.Errorf("expected ['card-unique-123'] for 'FTS5', got %v", ids)
 	}
 
 	// Test Search with Japanese short query (LIKE fallback)
@@ -72,8 +72,8 @@ func TestSearchEngine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("search failed for short Japanese query: %v", err)
 	}
-	if len(idsShort) == 0 || idsShort[0] != "task-unique-123" {
-		t.Errorf("expected ['task-unique-123'] for '検索', got %v", idsShort)
+	if len(idsShort) == 0 || idsShort[0] != "card-unique-123" {
+		t.Errorf("expected ['card-unique-123'] for '検索', got %v", idsShort)
 	}
 
 	// Test Search matching custom field value (FTS5)
@@ -81,8 +81,8 @@ func TestSearchEngine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("search failed for custom field query: %v", err)
 	}
-	if len(idsCF) != 1 || idsCF[0] != "task-unique-123" {
-		t.Errorf("expected ['task-unique-123'] for '田中花子', got %v", idsCF)
+	if len(idsCF) != 1 || idsCF[0] != "card-unique-123" {
+		t.Errorf("expected ['card-unique-123'] for '田中花子', got %v", idsCF)
 	}
 
 	// Test Search matching short custom field value (LIKE fallback)
@@ -90,7 +90,7 @@ func TestSearchEngine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("search failed for short custom field query: %v", err)
 	}
-	if len(idsCFShort) != 1 || idsCFShort[0] != "task-unique-123" {
-		t.Errorf("expected ['task-unique-123'] for '高', got %v", idsCFShort)
+	if len(idsCFShort) != 1 || idsCFShort[0] != "card-unique-123" {
+		t.Errorf("expected ['card-unique-123'] for '高', got %v", idsCFShort)
 	}
 }

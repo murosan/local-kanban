@@ -1,9 +1,9 @@
 import type {
 	BoardConfig,
+	Card,
 	CustomFieldValue,
-	SubtaskRef,
-	Task,
-} from "../types/task";
+	SubcardRef,
+} from "../types/card";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 
@@ -37,15 +37,15 @@ export async function saveBoardConfig(
 	return res.json();
 }
 
-export interface FetchTasksOptions {
+export interface FetchCardsOptions {
 	includeHidden?: boolean;
 	includeArchived?: boolean;
 }
 
-export async function fetchTasks(
+export async function fetchCards(
 	query?: string,
-	options?: FetchTasksOptions,
-): Promise<Task[]> {
+	options?: FetchCardsOptions,
+): Promise<Card[]> {
 	const params = new URLSearchParams();
 	if (query) {
 		params.set("q", query);
@@ -57,16 +57,16 @@ export async function fetchTasks(
 		params.set("include_archived", "true");
 	}
 	const qs = params.toString();
-	const url = qs ? `${API_BASE}/tasks?${qs}` : `${API_BASE}/tasks`;
+	const url = qs ? `${API_BASE}/cards?${qs}` : `${API_BASE}/cards`;
 	const res = await fetch(url);
-	if (!res.ok) throw await parseApiError(res, "Failed to fetch tasks");
+	if (!res.ok) throw await parseApiError(res, "Failed to fetch cards");
 	const data = await res.json();
 	return data || [];
 }
 
-export async function fetchTaskById(id: string): Promise<Task> {
-	const res = await fetch(`${API_BASE}/tasks/${encodeURIComponent(id)}`);
-	if (!res.ok) throw await parseApiError(res, "Failed to fetch task detail");
+export async function fetchCardById(id: string): Promise<Card> {
+	const res = await fetch(`${API_BASE}/cards/${encodeURIComponent(id)}`);
+	if (!res.ok) throw await parseApiError(res, "Failed to fetch card detail");
 	return res.json();
 }
 
@@ -77,80 +77,80 @@ export async function fetchTags(): Promise<string[]> {
 	return data || [];
 }
 
-export interface CreateTaskPayload {
+export interface CreateCardPayload {
 	parent_id?: string;
 	title: string;
 	column_id?: string;
 	tags?: string[];
 	custom_fields?: CustomFieldValue[];
-	subtasks?: SubtaskRef[];
+	subcards?: SubcardRef[];
 	content?: string;
 	prev_id?: string;
 	next_id?: string;
 }
 
-export async function createTask(payload: CreateTaskPayload): Promise<Task> {
-	const res = await fetch(`${API_BASE}/tasks`, {
+export async function createCard(payload: CreateCardPayload): Promise<Card> {
+	const res = await fetch(`${API_BASE}/cards`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(payload),
 	});
-	if (!res.ok) throw await parseApiError(res, "Failed to create task");
+	if (!res.ok) throw await parseApiError(res, "Failed to create card");
 	return res.json();
 }
 
-export interface UpdateTaskPayload {
+export interface UpdateCardPayload {
 	parent_id?: string;
 	title?: string;
 	column_id?: string;
 	tags?: string[];
 	custom_fields?: CustomFieldValue[];
-	subtasks?: SubtaskRef[];
+	subcards?: SubcardRef[];
 	content?: string;
 	rank?: string;
 	prev_id?: string;
 	next_id?: string;
 }
 
-export async function updateTask(
+export async function updateCard(
 	id: string,
-	payload: UpdateTaskPayload,
-): Promise<Task> {
-	const res = await fetch(`${API_BASE}/tasks/${encodeURIComponent(id)}`, {
+	payload: UpdateCardPayload,
+): Promise<Card> {
+	const res = await fetch(`${API_BASE}/cards/${encodeURIComponent(id)}`, {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(payload),
 	});
-	if (!res.ok) throw await parseApiError(res, "Failed to update task");
+	if (!res.ok) throw await parseApiError(res, "Failed to update card");
 	return res.json();
 }
 
-export async function deleteTask(id: string): Promise<void> {
-	const res = await fetch(`${API_BASE}/tasks/${encodeURIComponent(id)}`, {
+export async function deleteCard(id: string): Promise<void> {
+	const res = await fetch(`${API_BASE}/cards/${encodeURIComponent(id)}`, {
 		method: "DELETE",
 	});
-	if (!res.ok) throw await parseApiError(res, "Failed to delete task");
+	if (!res.ok) throw await parseApiError(res, "Failed to delete card");
 }
 
-export interface DuplicateTaskPayload {
+export interface DuplicateCardPayload {
 	title?: string;
 	column_id?: string;
-	include_subtasks?: boolean;
+	include_subcards?: boolean;
 }
 
-export async function duplicateTask(
+export async function duplicateCard(
 	id: string,
-	payload?: DuplicateTaskPayload,
-): Promise<Task> {
+	payload?: DuplicateCardPayload,
+): Promise<Card> {
 	const res = await fetch(
-		`${API_BASE}/tasks/${encodeURIComponent(id)}/duplicate`,
+		`${API_BASE}/cards/${encodeURIComponent(id)}/duplicate`,
 		{
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: payload ? JSON.stringify(payload) : undefined,
 		},
 	);
-	if (!res.ok) throw await parseApiError(res, "Failed to duplicate task");
+	if (!res.ok) throw await parseApiError(res, "Failed to duplicate card");
 	return res.json();
 }
 

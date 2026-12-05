@@ -1,4 +1,4 @@
-import type { LinkItem } from "../types/task";
+import type { LinkItem } from "../types/card";
 import { getSafeUrl } from "./url";
 
 const generateLinkId = (): string =>

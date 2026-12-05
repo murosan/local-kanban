@@ -26,14 +26,14 @@ import { GripHorizontal } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/useI18n";
-import { updateTask } from "../services/api";
+import { updateCard } from "../services/api";
 import type {
 	BoardLane,
+	Card,
 	Column,
 	ColumnSettings,
 	CustomFieldDef,
-	Task,
-} from "../types/task";
+} from "../types/card";
 import {
 	getVisibleBoardLanes,
 	type ResolvedBoardLane,
@@ -43,16 +43,16 @@ import {
 	shouldRenderColumnCards,
 } from "../utils/columnSettings";
 import {
+	type CardPosition,
 	findColumnIdForItem,
-	getTaskPosition,
-	hasTaskPositionChanged,
-	moveTaskInList,
+	getCardPosition,
+	hasCardPositionChanged,
+	moveCardInList,
 	resolveCrossColumnInsertIndex,
-	type TaskPosition,
 } from "../utils/kanbanDnd";
 import { prefersReducedMotion } from "../utils/reorder";
+import { KanbanCard } from "./KanbanCard";
 import { type ColumnDragHandleProps, KanbanColumn } from "./KanbanColumn";
-import { TaskCard } from "./TaskCard";
 
 const LANE_DRAG_PREFIX = "lane-drag:";
 const STACKED_COL_DRAG_PREFIX = "col-drag:";
@@ -62,7 +62,7 @@ const toStackedColDragId = (columnId: string): string =>
 	`${STACKED_COL_DRAG_PREFIX}${columnId}`;
 
 type ActiveDragItem =
-	| { type: "task"; task: Task }
+	| { type: "card"; card: Card }
 	| { type: "lane"; lane: ResolvedBoardLane }
 	| { type: "stacked-column"; column: Column; laneId: string };
 
@@ -70,19 +70,19 @@ interface KanbanBoardProps {
 	columns: Column[];
 	lanes?: BoardLane[];
 	customFields?: CustomFieldDef[];
-	tasks: Task[];
+	cards: Card[];
 	hasActiveSearch?: boolean;
-	onTaskUpdated: () => void;
-	onTasksChange?: (tasks: Task[]) => void;
-	onCardClick: (task: Task) => void;
-	onSubtaskToggle?: (subtask: Task) => void;
-	onAddSubtask?: (parentId: string, title: string) => Promise<void> | void;
+	onCardUpdated: () => void;
+	onCardsChange?: (cards: Card[]) => void;
+	onCardClick: (card: Card) => void;
+	onSubcardToggle?: (subcard: Card) => void;
+	onAddSubcard?: (parentId: string, title: string) => Promise<void> | void;
 	onChecklistItemToggle?: (
-		task: Task,
+		card: Card,
 		fieldId: string,
 		itemId: string,
 	) => Promise<void> | void;
-	onDuplicateTask?: (task: Task) => void;
+	onDuplicateCard?: (card: Card) => void;
 	onAddCard?: (columnId: string) => void;
 	onUpdateColumnSettings?: (
 		columnId: string,
@@ -110,18 +110,18 @@ interface SortableStackedColumnItemProps {
 	canMoveLaneLeft: boolean;
 	canMoveLaneRight: boolean;
 	customFields: CustomFieldDef[];
-	tasks: Task[];
+	cards: Card[];
 	isDropTarget: boolean;
 	hasActiveSearch: boolean;
-	onCardClick: (task: Task) => void;
-	onSubtaskToggle?: (subtask: Task) => void;
-	onAddSubtask?: (parentId: string, title: string) => Promise<void> | void;
+	onCardClick: (card: Card) => void;
+	onSubcardToggle?: (subcard: Card) => void;
+	onAddSubcard?: (parentId: string, title: string) => Promise<void> | void;
 	onChecklistItemToggle?: (
-		task: Task,
+		card: Card,
 		fieldId: string,
 		itemId: string,
 	) => Promise<void> | void;
-	onDuplicateTask?: (task: Task) => void;
+	onDuplicateCard?: (card: Card) => void;
 	onAddCard?: (columnId: string) => void;
 	onUpdateColumnSettings?: (
 		columnId: string,
@@ -144,14 +144,14 @@ const SortableStackedColumnItem: React.FC<SortableStackedColumnItemProps> = ({
 	canMoveLaneLeft,
 	canMoveLaneRight,
 	customFields,
-	tasks,
+	cards,
 	isDropTarget,
 	hasActiveSearch,
 	onCardClick,
-	onSubtaskToggle,
-	onAddSubtask,
+	onSubcardToggle,
+	onAddSubcard,
 	onChecklistItemToggle,
-	onDuplicateTask,
+	onDuplicateCard,
 	onAddCard,
 	onUpdateColumnSettings,
 	onMoveLaneLeft,
@@ -180,7 +180,7 @@ const SortableStackedColumnItem: React.FC<SortableStackedColumnItemProps> = ({
 
 	const shouldShowCards = shouldRenderColumnCards(column, {
 		hasActiveSearch,
-		matchedTaskCount: tasks.length,
+		matchedCardCount: cards.length,
 	});
 
 	const wrapperSizing = shouldShowCards
@@ -205,7 +205,7 @@ const SortableStackedColumnItem: React.FC<SortableStackedColumnItemProps> = ({
 			<KanbanColumn
 				column={column}
 				customFields={customFields}
-				tasks={tasks}
+				cards={cards}
 				isDropTarget={isDropTarget}
 				hasActiveSearch={hasActiveSearch}
 				isStacked
@@ -217,10 +217,10 @@ const SortableStackedColumnItem: React.FC<SortableStackedColumnItemProps> = ({
 				canMoveDown={colIndex < totalInLane - 1}
 				canUnstack={totalInLane > 1}
 				onCardClick={onCardClick}
-				onSubtaskToggle={onSubtaskToggle}
-				onAddSubtask={onAddSubtask}
+				onSubcardToggle={onSubcardToggle}
+				onAddSubcard={onAddSubcard}
 				onChecklistItemToggle={onChecklistItemToggle}
-				onDuplicateTask={onDuplicateTask}
+				onDuplicateCard={onDuplicateCard}
 				onAddCard={onAddCard}
 				onUpdateColumnSettings={onUpdateColumnSettings}
 				onMoveLeft={onMoveLaneLeft}
@@ -239,19 +239,19 @@ interface SortableLaneItemProps {
 	laneIndex: number;
 	totalLanes: number;
 	customFields: CustomFieldDef[];
-	displayTasks: Task[];
-	activeTask: Task | null;
+	displayCards: Card[];
+	activeCard: Card | null;
 	currentActiveColumnId?: string;
 	hasActiveSearch: boolean;
-	onCardClick: (task: Task) => void;
-	onSubtaskToggle?: (subtask: Task) => void;
-	onAddSubtask?: (parentId: string, title: string) => Promise<void> | void;
+	onCardClick: (card: Card) => void;
+	onSubcardToggle?: (subcard: Card) => void;
+	onAddSubcard?: (parentId: string, title: string) => Promise<void> | void;
 	onChecklistItemToggle?: (
-		task: Task,
+		card: Card,
 		fieldId: string,
 		itemId: string,
 	) => Promise<void> | void;
-	onDuplicateTask?: (task: Task) => void;
+	onDuplicateCard?: (card: Card) => void;
 	onAddCard?: (columnId: string) => void;
 	onUpdateColumnSettings?: (
 		columnId: string,
@@ -269,15 +269,15 @@ const SortableLaneItem: React.FC<SortableLaneItemProps> = ({
 	laneIndex,
 	totalLanes,
 	customFields,
-	displayTasks,
-	activeTask,
+	displayCards,
+	activeCard,
 	currentActiveColumnId,
 	hasActiveSearch,
 	onCardClick,
-	onSubtaskToggle,
-	onAddSubtask,
+	onSubcardToggle,
+	onAddSubcard,
 	onChecklistItemToggle,
-	onDuplicateTask,
+	onDuplicateCard,
 	onAddCard,
 	onUpdateColumnSettings,
 	onMoveLane,
@@ -315,13 +315,13 @@ const SortableLaneItem: React.FC<SortableLaneItemProps> = ({
 
 	if (!isStacked) {
 		const column = lane.columns[0];
-		const colTasks = displayTasks.filter(
-			(task) => task.column_id === column.id,
+		const colCards = displayCards.filter(
+			(card) => card.column_id === column.id,
 		);
 		const isDropTarget = Boolean(
-			activeTask &&
+			activeCard &&
 				currentActiveColumnId === column.id &&
-				activeTask.column_id !== column.id,
+				activeCard.column_id !== column.id,
 		);
 		const dragHandleProps: ColumnDragHandleProps | undefined = isReorderable
 			? {
@@ -340,7 +340,7 @@ const SortableLaneItem: React.FC<SortableLaneItemProps> = ({
 				<KanbanColumn
 					column={column}
 					customFields={customFields}
-					tasks={colTasks}
+					cards={colCards}
 					isDropTarget={isDropTarget}
 					hasActiveSearch={hasActiveSearch}
 					isDraggingColumn={isDragging}
@@ -350,10 +350,10 @@ const SortableLaneItem: React.FC<SortableLaneItemProps> = ({
 					canStackLeft={canMoveLeft}
 					canStackRight={canMoveRight}
 					onCardClick={onCardClick}
-					onSubtaskToggle={onSubtaskToggle}
-					onAddSubtask={onAddSubtask}
+					onSubcardToggle={onSubcardToggle}
+					onAddSubcard={onAddSubcard}
 					onChecklistItemToggle={onChecklistItemToggle}
-					onDuplicateTask={onDuplicateTask}
+					onDuplicateCard={onDuplicateCard}
 					onAddCard={onAddCard}
 					onUpdateColumnSettings={onUpdateColumnSettings}
 					onMoveLeft={
@@ -374,17 +374,17 @@ const SortableLaneItem: React.FC<SortableLaneItemProps> = ({
 		);
 	}
 
-	const columnTasksMap = new Map<string, Task[]>();
+	const columnCardsMap = new Map<string, Card[]>();
 	let expandedCountInLane = 0;
 	for (const column of lane.columns) {
-		const colTasks = displayTasks.filter(
-			(task) => task.column_id === column.id,
+		const colCards = displayCards.filter(
+			(card) => card.column_id === column.id,
 		);
-		columnTasksMap.set(column.id, colTasks);
+		columnCardsMap.set(column.id, colCards);
 		if (
 			shouldRenderColumnCards(column, {
 				hasActiveSearch,
-				matchedTaskCount: colTasks.length,
+				matchedCardCount: colCards.length,
 			})
 		) {
 			expandedCountInLane += 1;
@@ -418,11 +418,11 @@ const SortableLaneItem: React.FC<SortableLaneItemProps> = ({
 					strategy={verticalListSortingStrategy}
 				>
 					{lane.columns.map((column, colIndex) => {
-						const colTasks = columnTasksMap.get(column.id) ?? [];
+						const colCards = columnCardsMap.get(column.id) ?? [];
 						const isDropTarget = Boolean(
-							activeTask &&
+							activeCard &&
 								currentActiveColumnId === column.id &&
-								activeTask.column_id !== column.id,
+								activeCard.column_id !== column.id,
 						);
 						return (
 							<SortableStackedColumnItem
@@ -435,14 +435,14 @@ const SortableLaneItem: React.FC<SortableLaneItemProps> = ({
 								canMoveLaneLeft={canMoveLeft}
 								canMoveLaneRight={canMoveRight}
 								customFields={customFields}
-								tasks={colTasks}
+								cards={colCards}
 								isDropTarget={isDropTarget}
 								hasActiveSearch={hasActiveSearch}
 								onCardClick={onCardClick}
-								onSubtaskToggle={onSubtaskToggle}
-								onAddSubtask={onAddSubtask}
+								onSubcardToggle={onSubcardToggle}
+								onAddSubcard={onAddSubcard}
 								onChecklistItemToggle={onChecklistItemToggle}
-								onDuplicateTask={onDuplicateTask}
+								onDuplicateCard={onDuplicateCard}
 								onAddCard={onAddCard}
 								onUpdateColumnSettings={onUpdateColumnSettings}
 								onMoveLaneLeft={
@@ -484,15 +484,15 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 	columns,
 	lanes,
 	customFields = [],
-	tasks,
+	cards,
 	hasActiveSearch = false,
-	onTaskUpdated,
-	onTasksChange,
+	onCardUpdated,
+	onCardsChange,
 	onCardClick,
-	onSubtaskToggle,
-	onAddSubtask,
+	onSubcardToggle,
+	onAddSubcard,
 	onChecklistItemToggle,
-	onDuplicateTask,
+	onDuplicateCard,
 	onAddCard,
 	onUpdateColumnSettings,
 	onMoveLane,
@@ -505,13 +505,13 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 }) => {
 	const { t } = useI18n();
 	const [activeDrag, setActiveDrag] = useState<ActiveDragItem | null>(null);
-	const [dragTasks, setDragTasks] = useState<Task[] | null>(null);
-	const dragTasksRef = useRef<Task[] | null>(null);
-	const initialPositionRef = useRef<TaskPosition | null>(null);
+	const [dragCards, setDragCards] = useState<Card[] | null>(null);
+	const dragCardsRef = useRef<Card[] | null>(null);
+	const initialPositionRef = useRef<CardPosition | null>(null);
 	const recentlyMovedToNewContainerRef = useRef(false);
 
-	const activeTask = activeDrag?.type === "task" ? activeDrag.task : null;
-	const displayTasks = dragTasks ?? tasks;
+	const activeCard = activeDrag?.type === "card" ? activeDrag.card : null;
+	const displayCards = dragCards ?? cards;
 
 	const visibleLanes = useMemo(
 		() => getVisibleBoardLanes(columns, lanes),
@@ -529,12 +529,12 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 	);
 
 	useEffect(() => {
-		if (!dragTasks) return;
+		if (!dragCards) return;
 		const frameId = requestAnimationFrame(() => {
 			recentlyMovedToNewContainerRef.current = false;
 		});
 		return () => cancelAnimationFrame(frameId);
-	}, [dragTasks]);
+	}, [dragCards]);
 
 	const sensors = useSensors(
 		useSensor(PointerSensor, {
@@ -546,8 +546,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
 	const resetDragState = useCallback(() => {
 		setActiveDrag(null);
-		setDragTasks(null);
-		dragTasksRef.current = null;
+		setDragCards(null);
+		dragCardsRef.current = null;
 		initialPositionRef.current = null;
 		recentlyMovedToNewContainerRef.current = false;
 	}, []);
@@ -577,28 +577,28 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 				});
 			}
 
-			// Task dragging: ignore lane and stacked-column sortables
-			const taskDroppables = args.droppableContainers.filter((container) => {
+			// Card dragging: ignore lane and stacked-column sortables
+			const cardDroppables = args.droppableContainers.filter((container) => {
 				const type = container.data.current?.type;
 				return type !== "lane" && type !== "stacked-column";
 			});
-			const taskArgs = { ...args, droppableContainers: taskDroppables };
+			const cardArgs = { ...args, droppableContainers: cardDroppables };
 
-			const pointerIntersections = pointerWithin(taskArgs);
+			const pointerIntersections = pointerWithin(cardArgs);
 			const isPointerHit = pointerIntersections.length > 0;
 			const intersections = isPointerHit
 				? pointerIntersections
-				: rectIntersection(taskArgs);
+				: rectIntersection(cardArgs);
 
 			if (intersections.length > 0) {
 				let overId: UniqueIdentifier | null = null;
 
 				if (isPointerHit) {
-					const directTaskHit = intersections.find(
+					const directCardHit = intersections.find(
 						(collision) => !columnIds.has(String(collision.id)),
 					);
-					if (directTaskHit) {
-						overId = directTaskHit.id;
+					if (directCardHit) {
+						overId = directCardHit.id;
 					}
 				}
 
@@ -609,17 +609,17 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 				if (overId != null) {
 					const overIdStr = String(overId);
 					if (columnIds.has(overIdStr)) {
-						const currentTasks = dragTasksRef.current ?? tasks;
-						const containerTasks = currentTasks.filter(
-							(task) => task.column_id === overIdStr,
+						const currentCards = dragCardsRef.current ?? cards;
+						const containerCards = currentCards.filter(
+							(card) => card.column_id === overIdStr,
 						);
 
-						if (containerTasks.length > 0) {
-							const taskIds = new Set(containerTasks.map((task) => task.id));
+						if (containerCards.length > 0) {
+							const cardIds = new Set(containerCards.map((card) => card.id));
 							const closestInColumn = closestCenter({
-								...taskArgs,
-								droppableContainers: taskDroppables.filter((container) =>
-									taskIds.has(String(container.id)),
+								...cardArgs,
+								droppableContainers: cardDroppables.filter((container) =>
+									cardIds.has(String(container.id)),
 								),
 							});
 							if (closestInColumn.length > 0) {
@@ -638,19 +638,19 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
 			return [];
 		},
-		[columnIds, tasks],
+		[columnIds, cards],
 	);
 
 	const moveAcrossColumn = (
-		currentTasks: Task[],
+		currentCards: Card[],
 		active: DragOverEvent["active"],
 		over: NonNullable<DragOverEvent["over"]>,
 		overColumnId: string,
-	): Task[] => {
+	): Card[] => {
 		const activeId = String(active.id);
 		const overId = String(over.id);
-		const overColumnTasks = currentTasks.filter(
-			(task) => task.column_id === overColumnId && task.id !== activeId,
+		const overColumnCards = currentCards.filter(
+			(card) => card.column_id === overColumnId && card.id !== activeId,
 		);
 		const isOverColumnContainer = columnIds.has(overId);
 		const activeRect = active.rect.current.translated;
@@ -667,13 +667,13 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
 		const insertIndex = resolveCrossColumnInsertIndex({
 			overId,
-			overColumnTasks,
+			overColumnCards,
 			isOverColumnContainer,
 			isBelowOverItem,
 			isAboveColumnItems,
 		});
 
-		return moveTaskInList(currentTasks, activeId, overColumnId, insertIndex);
+		return moveCardInList(currentCards, activeId, overColumnId, insertIndex);
 	};
 
 	const handleDragStart = (event: DragStartEvent) => {
@@ -697,13 +697,13 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 		}
 
 		const activeId = String(event.active.id);
-		const task = tasks.find((item) => item.id === activeId);
-		if (task) {
-			setActiveDrag({ type: "task", task });
-			const snapshot = [...tasks];
-			dragTasksRef.current = snapshot;
-			setDragTasks(snapshot);
-			initialPositionRef.current = getTaskPosition(tasks, activeId);
+		const card = cards.find((item) => item.id === activeId);
+		if (card) {
+			setActiveDrag({ type: "card", card });
+			const snapshot = [...cards];
+			dragCardsRef.current = snapshot;
+			setDragCards(snapshot);
+			initialPositionRef.current = getCardPosition(cards, activeId);
 			recentlyMovedToNewContainerRef.current = false;
 		}
 	};
@@ -720,24 +720,24 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 		const overId = String(over.id);
 		if (activeId === overId) return;
 
-		const currentTasks = dragTasksRef.current ?? tasks;
-		const activeColumnId = findColumnIdForItem(activeId, currentTasks, columns);
-		const overColumnId = findColumnIdForItem(overId, currentTasks, columns);
+		const currentCards = dragCardsRef.current ?? cards;
+		const activeColumnId = findColumnIdForItem(activeId, currentCards, columns);
+		const overColumnId = findColumnIdForItem(overId, currentCards, columns);
 
 		if (!activeColumnId || !overColumnId || activeColumnId === overColumnId) {
 			return;
 		}
 
-		const nextTasks = moveAcrossColumn(
-			currentTasks,
+		const nextCards = moveAcrossColumn(
+			currentCards,
 			active,
 			over,
 			overColumnId,
 		);
-		if (nextTasks !== currentTasks) {
+		if (nextCards !== currentCards) {
 			recentlyMovedToNewContainerRef.current = true;
-			dragTasksRef.current = nextTasks;
-			setDragTasks(nextTasks);
+			dragCardsRef.current = nextCards;
+			setDragCards(nextCards);
 		}
 	};
 
@@ -779,7 +779,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 			return;
 		}
 
-		const currentTasks = dragTasksRef.current ?? tasks;
+		const currentCards = dragCardsRef.current ?? cards;
 		const initialPos = initialPositionRef.current;
 
 		resetDragState();
@@ -789,21 +789,21 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 		const activeId = String(active.id);
 		const overId = String(over.id);
 
-		const activeColumnId = findColumnIdForItem(activeId, currentTasks, columns);
-		const overColumnId = findColumnIdForItem(overId, currentTasks, columns);
+		const activeColumnId = findColumnIdForItem(activeId, currentCards, columns);
+		const overColumnId = findColumnIdForItem(overId, currentCards, columns);
 		if (!activeColumnId || !overColumnId) return;
 
-		let finalTasks = currentTasks;
+		let finalCards = currentCards;
 
 		if (activeColumnId === overColumnId) {
 			if (overId !== activeId && !columnIds.has(overId)) {
-				const colTasks = currentTasks.filter(
-					(task) => task.column_id === activeColumnId,
+				const colCards = currentCards.filter(
+					(card) => card.column_id === activeColumnId,
 				);
-				const newIndex = colTasks.findIndex((task) => task.id === overId);
+				const newIndex = colCards.findIndex((card) => card.id === overId);
 				if (newIndex !== -1) {
-					finalTasks = moveTaskInList(
-						currentTasks,
+					finalCards = moveCardInList(
+						currentCards,
 						activeId,
 						activeColumnId,
 						newIndex,
@@ -811,38 +811,38 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 				}
 			}
 		} else {
-			finalTasks = moveAcrossColumn(currentTasks, active, over, overColumnId);
+			finalCards = moveAcrossColumn(currentCards, active, over, overColumnId);
 		}
 
-		const finalPos = getTaskPosition(finalTasks, activeId);
-		if (!finalPos || !hasTaskPositionChanged(initialPos, finalPos)) {
+		const finalPos = getCardPosition(finalCards, activeId);
+		if (!finalPos || !hasCardPositionChanged(initialPos, finalPos)) {
 			return;
 		}
 
 		// Optimistic UI Update to immediately reflect changes in UI
-		if (onTasksChange) {
-			onTasksChange(finalTasks);
+		if (onCardsChange) {
+			onCardsChange(finalCards);
 		}
 
 		try {
-			await updateTask(activeId, {
+			await updateCard(activeId, {
 				column_id: finalPos.columnId,
 				prev_id: finalPos.prevId,
 				next_id: finalPos.nextId,
 			});
-			onTaskUpdated();
+			onCardUpdated();
 		} catch (err) {
-			console.error("Failed to move task:", err);
-			onTaskUpdated();
+			console.error("Failed to move card:", err);
+			onCardUpdated();
 		}
 	};
 
-	const currentActiveColumnId = activeTask
-		? displayTasks.find((task) => task.id === activeTask.id)?.column_id
+	const currentActiveColumnId = activeCard
+		? displayCards.find((card) => card.id === activeCard.id)?.column_id
 		: undefined;
-	const activeOverlayColumn = activeTask
+	const activeOverlayColumn = activeCard
 		? columns.find(
-				(col) => col.id === (currentActiveColumnId ?? activeTask.column_id),
+				(col) => col.id === (currentActiveColumnId ?? activeCard.column_id),
 			)
 		: undefined;
 	const showOverlayCardDetails = activeOverlayColumn
@@ -879,15 +879,15 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 							laneIndex={laneIndex}
 							totalLanes={visibleLanes.length}
 							customFields={customFields}
-							displayTasks={displayTasks}
-							activeTask={activeTask}
+							displayCards={displayCards}
+							activeCard={activeCard}
 							currentActiveColumnId={currentActiveColumnId}
 							hasActiveSearch={hasActiveSearch}
 							onCardClick={onCardClick}
-							onSubtaskToggle={onSubtaskToggle}
-							onAddSubtask={onAddSubtask}
+							onSubcardToggle={onSubcardToggle}
+							onAddSubcard={onAddSubcard}
 							onChecklistItemToggle={onChecklistItemToggle}
-							onDuplicateTask={onDuplicateTask}
+							onDuplicateCard={onDuplicateCard}
 							onAddCard={onAddCard}
 							onUpdateColumnSettings={onUpdateColumnSettings}
 							onMoveLane={onMoveLane}
@@ -901,10 +901,10 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 			</SortableContext>
 
 			<DragOverlay dropAnimation={null}>
-				{activeDrag?.type === "task" ? (
+				{activeDrag?.type === "card" ? (
 					<div className="rotate-2 scale-105 shadow-2xl">
-						<TaskCard
-							task={activeDrag.task}
+						<KanbanCard
+							card={activeDrag.card}
 							customFields={customFields}
 							showCardDetails={showOverlayCardDetails}
 							isOverlay
@@ -913,8 +913,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 				) : activeDrag?.type === "lane" ? (
 					<div className="w-80 space-y-2 opacity-95 shadow-2xl">
 						{activeDrag.lane.columns.map((col) => {
-							const count = displayTasks.filter(
-								(task) => task.column_id === col.id,
+							const count = displayCards.filter(
+								(card) => card.column_id === col.id,
 							).length;
 							const accent = col.color || "#3b82f6";
 							return (
@@ -971,8 +971,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 							}}
 						>
 							{
-								displayTasks.filter(
-									(task) => task.column_id === activeDrag.column.id,
+								displayCards.filter(
+									(card) => card.column_id === activeDrag.column.id,
 								).length
 							}
 						</span>

@@ -1,11 +1,11 @@
-const TASK_CHECKBOX_REGEX = /^\[([ xX])(\].*)$/;
+const CHECKLIST_CHECKBOX_REGEX = /^\[([ xX])(\].*)$/;
 const NEARBY_LINE_OFFSETS = [-1, 1, -2, 2, -3, 3] as const;
 
 /**
- * Toggles a Markdown task list checkbox (`[ ]` <-> `[x]`) in a single line.
- * Returns the updated line, or `null` if the line is not a task list item.
+ * Toggles a Markdown checklist checkbox (`[ ]` <-> `[x]`) in a single line.
+ * Returns the updated line, or `null` if the line is not a checklist item.
  */
-export const toggleTaskCheckboxInLine = (line: string): string | null => {
+export const toggleChecklistCheckboxInLine = (line: string): string | null => {
 	const prefixTokenRegex = />[ \t]*|(?:[-*+]|\d+[.)])[ \t]+/y;
 	let pos = 0;
 
@@ -20,7 +20,7 @@ export const toggleTaskCheckboxInLine = (line: string): string | null => {
 		pos = prefixTokenRegex.lastIndex;
 	}
 
-	const checkboxMatch = TASK_CHECKBOX_REGEX.exec(line.slice(pos));
+	const checkboxMatch = CHECKLIST_CHECKBOX_REGEX.exec(line.slice(pos));
 	if (!checkboxMatch) return null;
 
 	const nextMark = checkboxMatch[1] === " " ? "x" : " ";
@@ -28,11 +28,11 @@ export const toggleTaskCheckboxInLine = (line: string): string | null => {
 };
 
 /**
- * Toggles a Markdown task list checkbox at the given 1-based line number
+ * Toggles a Markdown checklist checkbox at the given 1-based line number
  * (falling back to nearby lines within +/- 3 lines).
- * Returns the updated markdown string, or `null` if no matching task item was found.
+ * Returns the updated markdown string, or `null` if no matching checklist item was found.
  */
-export const toggleTaskCheckboxAtLine = (
+export const toggleChecklistCheckboxAtLine = (
 	markdown: string,
 	lineNum?: number,
 ): string | null => {
@@ -42,7 +42,7 @@ export const toggleTaskCheckboxAtLine = (
 	const targetIdx = lineNum - 1;
 	if (targetIdx < 0 || targetIdx >= lines.length) return null;
 
-	const directUpdated = toggleTaskCheckboxInLine(lines[targetIdx]);
+	const directUpdated = toggleChecklistCheckboxInLine(lines[targetIdx]);
 	if (directUpdated !== null) {
 		lines[targetIdx] = directUpdated;
 		return lines.join("\n");
@@ -51,7 +51,7 @@ export const toggleTaskCheckboxAtLine = (
 	for (const offset of NEARBY_LINE_OFFSETS) {
 		const idx = targetIdx + offset;
 		if (idx >= 0 && idx < lines.length) {
-			const nearUpdated = toggleTaskCheckboxInLine(lines[idx]);
+			const nearUpdated = toggleChecklistCheckboxInLine(lines[idx]);
 			if (nearUpdated !== null) {
 				lines[idx] = nearUpdated;
 				return lines.join("\n");

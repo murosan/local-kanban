@@ -59,15 +59,15 @@ describe("applyTabIndent", () => {
 			});
 		});
 
-		it("indents task list / checklist markers", () => {
+		it("indents checklist markers", () => {
 			expect(applyTabIndent("- [ ] ", 6, 6, false)).toEqual({
 				value: "  - [ ] ",
 				selectionStart: 8,
 				selectionEnd: 8,
 			});
 
-			expect(applyTabIndent("  - [x] task", 8, 8, false)).toEqual({
-				value: "    - [x] task",
+			expect(applyTabIndent("  - [x] item", 8, 8, false)).toEqual({
+				value: "    - [x] item",
 				selectionStart: 10,
 				selectionEnd: 10,
 			});
@@ -107,7 +107,7 @@ describe("applyTabIndent", () => {
 	});
 
 	describe("Shift+Tab (outdent)", () => {
-		it("outdents bullet, ordered, and task list items when cursor is right after marker", () => {
+		it("outdents bullet, ordered, and checklist items when cursor is right after marker", () => {
 			expect(applyTabIndent("- parent\n  - ", 13, 13, true)).toEqual({
 				value: "- parent\n- ",
 				selectionStart: 11,

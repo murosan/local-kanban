@@ -7,11 +7,11 @@ services:
       - "3737:3737"
     volumes:
       - .:/app
-      - ./tasks:/app/tasks
+      - ./cards:/app/cards
     environment:
       - PORT=3737
       - HOST=0.0.0.0
-      - TASKS_DIR=/app/tasks
+      - CARDS_DIR=/app/cards
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3737/api/config"]
       interval: 2s

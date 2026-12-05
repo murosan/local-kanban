@@ -1,31 +1,31 @@
 import { expect, test } from "@playwright/test";
 import {
-	cleanupTasks,
-	createTaskViaApi,
+	cleanupCards,
+	createCardViaApi,
 	getCardByTitle,
 	getColumnByName,
-	manualSaveTask,
-	waitForTaskSaved,
+	manualSaveCard,
+	waitForCardSaved,
 } from "./helpers";
 
-test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () => {
-	const createdTaskIds: string[] = [];
+test.describe("カード CRUD・自動保存・Undo/Redo・複製・削除", () => {
+	const createdCardIds: string[] = [];
 
 	test.afterEach(async ({ page }) => {
-		await cleanupTasks(page, createdTaskIds);
-		createdTaskIds.length = 0;
+		await cleanupCards(page, createdCardIds);
+		createdCardIds.length = 0;
 	});
 
-	test("タスクの作成・編集・カラム移動・削除がリロード後も永続化される", async ({
+	test("カードの作成・編集・カラム移動・削除がリロード後も永続化される", async ({
 		page,
 	}) => {
 		const uniqueId = Date.now();
-		const initialTitle = `E2E作成タスク ${uniqueId}`;
-		const updatedTitle = `E2E更新タスク ${uniqueId}`;
+		const initialTitle = `E2E作成カード ${uniqueId}`;
+		const updatedTitle = `E2E更新カード ${uniqueId}`;
 
 		await page.goto("/");
 
-		// 1. 新規タスク作成 (Todo カラムの追加ボタン)
+		// 1. 新規カード作成 (Todo カラムの追加ボタン)
 		await getColumnByName(page, "Todo")
 			.getByRole("button", { name: "カードを追加" })
 			.click();
@@ -56,7 +56,7 @@ test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () 
 			getColumnByName(page, "Todo").getByText(initialTitle),
 		).toBeVisible();
 
-		// 2. タスク詳細モーダルを開いてタイトルとカラムを編集
+		// 2. カード詳細モーダルを開いてタイトルとカラムを編集
 		await getCardByTitle(page, initialTitle).click();
 
 		await expect(
@@ -71,7 +71,7 @@ test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () 
 		await columnSelect.selectOption("col-in-progress");
 
 		// 手動即時保存をクリックして保存完了を待つ
-		await manualSaveTask(page);
+		await manualSaveCard(page);
 
 		// Escape でモーダルを閉じる
 		await page.keyboard.press("Escape");
@@ -125,11 +125,11 @@ test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () 
 		const originalTitle = `自動保存テスト ${uid}`;
 		const editedTitle = `自動保存編集後 ${uid}`;
 
-		const task = await createTaskViaApi(page, {
+		const card = await createCardViaApi(page, {
 			title: originalTitle,
 			column_id: "col-todo",
 		});
-		createdTaskIds.push(task.id);
+		createdCardIds.push(card.id);
 
 		await page.goto("/");
 		await getCardByTitle(page, originalTitle).click();
@@ -143,13 +143,13 @@ test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () 
 		await page.getByTitle("元のサイズに戻す").click();
 		await expect(page.getByTitle("全画面表示")).toBeVisible();
 
-		// タスクID表示の確認
-		await expect(page.getByTitle("IDをコピー")).toContainText(task.id);
+		// カードID表示の確認
+		await expect(page.getByTitle("IDをコピー")).toContainText(card.id);
 
 		// タイトルを変更して自動保存（手動保存ボタンを押さずに「保存済み」になるのを待つ）
 		const titleInput = page.getByPlaceholder("例: 認証ロジックを実装する");
 		await titleInput.fill(editedTitle);
-		await waitForTaskSaved(page);
+		await waitForCardSaved(page);
 
 		// Undo ボタンで元に戻る
 		const undoBtn = page.getByTitle("元に戻す (Cmd+Z / Ctrl+Z)");
@@ -157,13 +157,13 @@ test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () 
 		await expect(undoBtn).toBeEnabled();
 		await undoBtn.click();
 		await expect(titleInput).toHaveValue(originalTitle);
-		await waitForTaskSaved(page);
+		await waitForCardSaved(page);
 
 		// Redo ボタンで再適用される
 		await expect(redoBtn).toBeEnabled();
 		await redoBtn.click();
 		await expect(titleInput).toHaveValue(editedTitle);
-		await waitForTaskSaved(page);
+		await waitForCardSaved(page);
 
 		// モーダルを閉じてリロード後も自動保存された値が残っている
 		await page.keyboard.press("Escape");
@@ -171,21 +171,21 @@ test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () 
 		await expect(getCardByTitle(page, editedTitle)).toBeVisible();
 	});
 
-	test("カード上および詳細モーダルからタスクを複製でき、別カラムへも複製できる", async ({
+	test("カード上および詳細モーダルからカードを複製でき、別カラムへも複製できる", async ({
 		page,
 	}) => {
 		const uid = Date.now();
-		const baseTitle = `複製元タスク ${uid}`;
+		const baseTitle = `複製元カード ${uid}`;
 		const cardDupTitle = `カード複製先 ${uid}`;
 		const modalDupTitle = `モーダル複製先 ${uid}`;
 
-		const task = await createTaskViaApi(page, {
+		const createdCard = await createCardViaApi(page, {
 			title: baseTitle,
 			column_id: "col-todo",
 			tags: [`duptag-${uid}`],
 			content: "複製される本文コンテンツ",
 		});
-		createdTaskIds.push(task.id);
+		createdCardIds.push(createdCard.id);
 
 		await page.goto("/");
 
@@ -209,7 +209,7 @@ test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () 
 			getColumnByName(page, "Review").getByText(cardDupTitle),
 		).toBeVisible();
 
-		// 2. タスク詳細モーダルの操作メニューから複製（複製後は自動で新しいタスクの編集モーダルが開く）
+		// 2. カード詳細モーダルの操作メニューから複製（複製後は自動で新しいカードの編集モーダルが開く）
 		await getCardByTitle(page, baseTitle).click();
 		await expect(
 			page.getByRole("heading", { name: "カードの編集", level: 2 }),
@@ -236,7 +236,7 @@ test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () 
 
 		await page.keyboard.press("Escape");
 
-		// リロードして複製された2つのタスクがそれぞれのカラムに永続化されていることを確認
+		// リロードして複製された2つのカードがそれぞれのカラムに永続化されていることを確認
 		await page.reload();
 		await expect(
 			getColumnByName(page, "Review").getByText(cardDupTitle),
@@ -245,12 +245,12 @@ test.describe("タスク CRUD・自動保存・Undo/Redo・複製・削除", () 
 			getColumnByName(page, "Done").getByText(modalDupTitle),
 		).toBeVisible();
 
-		// 複製タスクをクリーンアップ
-		const res = await page.request.get("/api/tasks");
-		const allTasks = (await res.json()) as { id: string; title: string }[];
-		for (const t of allTasks) {
+		// 複製カードをクリーンアップ
+		const res = await page.request.get("/api/cards");
+		const allCards = (await res.json()) as { id: string; title: string }[];
+		for (const t of allCards) {
 			if (t.title === cardDupTitle || t.title === modalDupTitle) {
-				createdTaskIds.push(t.id);
+				createdCardIds.push(t.id);
 			}
 		}
 	});

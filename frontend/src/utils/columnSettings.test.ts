@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Column } from "../types/task";
+import type { Column } from "../types/card";
 import {
 	getActiveColumns,
 	getArchivedColumns,
@@ -42,35 +42,35 @@ describe("columnSettings", () => {
 		expect(
 			shouldRenderColumnCards(col, {
 				hasActiveSearch: false,
-				matchedTaskCount: 5,
+				matchedCardCount: 5,
 			}),
 		).toBe(false);
 		expect(
 			shouldRenderColumnCards(col, {
 				hasActiveSearch: true,
-				matchedTaskCount: 0,
+				matchedCardCount: 0,
 			}),
 		).toBe(false);
 		expect(
 			isTemporarilyExpandedBySearch(col, {
 				hasActiveSearch: true,
-				matchedTaskCount: 0,
+				matchedCardCount: 0,
 			}),
 		).toBe(false);
 	});
 
-	it("temporarily shows cards when show_cards is false and search matches tasks in the column", () => {
+	it("temporarily shows cards when show_cards is false and search matches cards in the column", () => {
 		const col = makeColumn({ settings: { show_cards: false } });
 		expect(
 			shouldRenderColumnCards(col, {
 				hasActiveSearch: true,
-				matchedTaskCount: 2,
+				matchedCardCount: 2,
 			}),
 		).toBe(true);
 		expect(
 			isTemporarilyExpandedBySearch(col, {
 				hasActiveSearch: true,
-				matchedTaskCount: 2,
+				matchedCardCount: 2,
 			}),
 		).toBe(true);
 	});
@@ -80,13 +80,13 @@ describe("columnSettings", () => {
 		expect(
 			shouldRenderColumnCards(col, {
 				hasActiveSearch: true,
-				matchedTaskCount: 2,
+				matchedCardCount: 2,
 			}),
 		).toBe(true);
 		expect(
 			isTemporarilyExpandedBySearch(col, {
 				hasActiveSearch: true,
-				matchedTaskCount: 2,
+				matchedCardCount: 2,
 			}),
 		).toBe(false);
 	});

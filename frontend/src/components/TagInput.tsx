@@ -270,7 +270,7 @@ export const TagInput: React.FC<TagInputProps> = ({
 									handleRemoveTag(idx);
 								}}
 								className="p-0.5 rounded hover:bg-blue-500/20 text-blue-400/70 hover:text-blue-300 transition-colors cursor-pointer"
-								aria-label={t("taskModal.removeTag", { tag })}
+								aria-label={t("cardModal.removeTag", { tag })}
 							>
 								<X className="w-3 h-3" />
 							</button>
@@ -289,7 +289,7 @@ export const TagInput: React.FC<TagInputProps> = ({
 					onFocus={handleInputFocus}
 					placeholder={
 						tags.length === 0
-							? placeholder || t("taskModal.tagsPlaceholder")
+							? placeholder || t("cardModal.tagsPlaceholder")
 							: ""
 					}
 					disabled={disabled}
@@ -308,10 +308,10 @@ export const TagInput: React.FC<TagInputProps> = ({
 					<div className="px-3 py-1.5 border-b border-[var(--border-color)]/60 flex items-center justify-between text-[11px] text-[var(--text-muted)] font-medium">
 						<span className="flex items-center gap-1">
 							<Tag className="w-3 h-3 text-blue-400" />
-							{t("taskModal.tagSuggestions")}
+							{t("cardModal.tagSuggestions")}
 						</span>
 						<span className="text-[10px] opacity-75">
-							{t("taskModal.tagSuggestionsHint")}
+							{t("cardModal.tagSuggestionsHint")}
 						</span>
 					</div>
 
@@ -348,7 +348,7 @@ export const TagInput: React.FC<TagInputProps> = ({
 										</span>
 									</span>
 									<span className="text-[10px] text-[var(--text-muted)] group-hover:text-blue-400 font-mono">
-										{t("taskModal.tagAddHint")}
+										{t("cardModal.tagAddHint")}
 									</span>
 								</li>
 							);

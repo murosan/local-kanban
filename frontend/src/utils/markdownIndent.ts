@@ -3,7 +3,7 @@ export const INDENT_UNIT = "  ";
 /**
  * Matches when text from line start up to the cursor consists solely of
  * optional leading indentation followed by a Markdown list marker:
- * - Task list: `- [ ] `, `- [x] `, `* [X]`, `+ [ ] `, etc.
+ * - Checklist: `- [ ] `, `- [x] `, `* [X]`, `+ [ ] `, etc.
  * - Unordered list: `- `, `* `, `+ `
  * - Ordered list: `1. `, `2) `, etc.
  */
