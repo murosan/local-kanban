@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 import {
 	type ApiBoardConfig,
-	cleanupTasks,
-	createTaskViaApi,
+	cleanupCards,
+	createCardViaApi,
 	getBoardConfig,
 	getColumnByName,
 	saveBoardConfig,
 } from "./helpers";
 
 test.describe("カラム管理・表示設定・スタック・アーカイブ", () => {
-	const createdTaskIds: string[] = [];
+	const createdCardIds: string[] = [];
 	let initialConfig: ApiBoardConfig | null = null;
 
 	test.beforeEach(async ({ page }) => {
@@ -17,8 +17,8 @@ test.describe("カラム管理・表示設定・スタック・アーカイブ",
 	});
 
 	test.afterEach(async ({ page }) => {
-		await cleanupTasks(page, createdTaskIds);
-		createdTaskIds.length = 0;
+		await cleanupCards(page, createdCardIds);
+		createdCardIds.length = 0;
 		if (initialConfig) {
 			await saveBoardConfig(page, initialConfig);
 			initialConfig = null;
@@ -32,13 +32,13 @@ test.describe("カラム管理・表示設定・スタック・アーカイブ",
 		const cardTitle = `表示設定テストカード ${uid}`;
 		const cardTag = `vis-tag-${uid}`;
 
-		const task = await createTaskViaApi(page, {
+		const card = await createCardViaApi(page, {
 			title: cardTitle,
 			column_id: "col-todo",
 			tags: [cardTag],
 			content: "詳細サマリーテキスト",
 		});
-		createdTaskIds.push(task.id);
+		createdCardIds.push(card.id);
 
 		await page.goto("/");
 		const todoCol = getColumnByName(page, "Todo");
@@ -173,13 +173,13 @@ test.describe("カラム管理・表示設定・スタック・アーカイブ",
 		).toBeVisible();
 	});
 
-	test("設定モーダルでカラム追加・リネーム・非表示・アーカイブ/復元・削除（タスク再割当）ができる", async ({
+	test("設定モーダルでカラム追加・リネーム・非表示・アーカイブ/復元・削除（カード再割当）ができる", async ({
 		page,
 	}) => {
 		const uid = Date.now();
 		const newColName = `Backlog-${uid}`;
 		const renamedColName = `ArchiveTest-${uid}`;
-		const taskInNewColTitle = `再割当タスク-${uid}`;
+		const cardInNewColTitle = `再割当カード-${uid}`;
 
 		await page.goto("/");
 
@@ -208,20 +208,20 @@ test.describe("カラム管理・表示設定・スタック・アーカイブ",
 			page.getByRole("heading", { name: renamedColName, level: 2 }),
 		).toBeVisible();
 
-		// 新しいカラムにタスクを1件追加
+		// 新しいカラムにカードを1件追加
 		await getColumnByName(page, renamedColName)
 			.getByRole("button", { name: "カードを追加" })
 			.click();
 		await page
 			.getByPlaceholder("カードのタイトルを入力...")
-			.fill(taskInNewColTitle);
+			.fill(cardInNewColTitle);
 		await page.getByRole("button", { name: "追加", exact: true }).click();
 		await expect(
 			page.getByRole("heading", { name: "カードの編集", level: 2 }),
 		).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(
-			getColumnByName(page, renamedColName).getByText(taskInNewColTitle),
+			getColumnByName(page, renamedColName).getByText(cardInNewColTitle),
 		).toBeVisible();
 
 		// 2. カラムメニューからアーカイブ
@@ -252,7 +252,7 @@ test.describe("カラム管理・表示設定・スタック・アーカイブ",
 
 		// 復元されたカラムとカードがボードに戻る
 		await expect(
-			getColumnByName(page, renamedColName).getByText(taskInNewColTitle),
+			getColumnByName(page, renamedColName).getByText(cardInNewColTitle),
 		).toBeVisible();
 
 		// 4. 設定モーダルから一時的に「非表示」にする
@@ -270,7 +270,7 @@ test.describe("カラム管理・表示設定・スタック・アーカイブ",
 			page.getByRole("heading", { name: renamedColName, level: 2 }),
 		).toBeHidden();
 
-		// 5. 設定モーダルからカラムを削除すると、その中のタスクはフォールバック先(Todo)に再割当される
+		// 5. 設定モーダルからカラムを削除すると、その中のカードはフォールバック先(Todo)に再割当される
 		await page.getByTitle("設定").click();
 		const hiddenRow = page
 			.locator("div.rounded-lg.border")
@@ -283,15 +283,15 @@ test.describe("カラム管理・表示設定・スタック・アーカイブ",
 			page.getByText("ボード設定を保存しました").first(),
 		).toBeVisible();
 
-		// タスクは削除されずに Todo カラムへ引き継がれている
+		// カードは削除されずに Todo カラムへ引き継がれている
 		await expect(
-			getColumnByName(page, "Todo").getByText(taskInNewColTitle),
+			getColumnByName(page, "Todo").getByText(cardInNewColTitle),
 		).toBeVisible();
 
-		// クリーンアップ用にタスクIDを記録
-		const res = await page.request.get("/api/tasks");
-		const tasks = (await res.json()) as { id: string; title: string }[];
-		const created = tasks.find((t) => t.title === taskInNewColTitle);
-		if (created) createdTaskIds.push(created.id);
+		// クリーンアップ用にカードIDを記録
+		const res = await page.request.get("/api/cards");
+		const cards = (await res.json()) as { id: string; title: string }[];
+		const created = cards.find((t) => t.title === cardInNewColTitle);
+		if (created) createdCardIds.push(created.id);
 	});
 });

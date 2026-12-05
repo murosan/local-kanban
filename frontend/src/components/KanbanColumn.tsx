@@ -20,11 +20,11 @@ import {
 import type React from "react";
 import { useI18n } from "../i18n/useI18n";
 import type {
+	Card,
 	Column,
 	ColumnSettings,
 	CustomFieldDef,
-	Task,
-} from "../types/task";
+} from "../types/card";
 import {
 	isColumnCardDetailsVisible,
 	isColumnCardsVisible,
@@ -32,7 +32,7 @@ import {
 	shouldRenderColumnCards,
 } from "../utils/columnSettings";
 import { ActionMenu, type ActionMenuGroup } from "./ActionMenu";
-import { TaskCard } from "./TaskCard";
+import { KanbanCard } from "./KanbanCard";
 
 export interface ColumnDragHandleProps {
 	attributes: React.HTMLAttributes<HTMLButtonElement>;
@@ -43,7 +43,7 @@ export interface ColumnDragHandleProps {
 interface KanbanColumnProps {
 	column: Column;
 	customFields?: CustomFieldDef[];
-	tasks: Task[];
+	cards: Card[];
 	isDropTarget?: boolean;
 	hasActiveSearch?: boolean;
 	isStacked?: boolean;
@@ -56,15 +56,15 @@ interface KanbanColumnProps {
 	canStackLeft?: boolean;
 	canStackRight?: boolean;
 	canUnstack?: boolean;
-	onCardClick: (task: Task) => void;
-	onSubtaskToggle?: (subtask: Task) => void;
-	onAddSubtask?: (parentId: string, title: string) => Promise<void> | void;
+	onCardClick: (card: Card) => void;
+	onSubcardToggle?: (subcard: Card) => void;
+	onAddSubcard?: (parentId: string, title: string) => Promise<void> | void;
 	onChecklistItemToggle?: (
-		task: Task,
+		card: Card,
 		fieldId: string,
 		itemId: string,
 	) => Promise<void> | void;
-	onDuplicateTask?: (task: Task) => void;
+	onDuplicateCard?: (card: Card) => void;
 	onAddCard?: (columnId: string) => void;
 	onUpdateColumnSettings?: (
 		columnId: string,
@@ -83,7 +83,7 @@ interface KanbanColumnProps {
 export const KanbanColumn: React.FC<KanbanColumnProps> = ({
 	column,
 	customFields = [],
-	tasks,
+	cards,
 	isDropTarget = false,
 	hasActiveSearch = false,
 	isStacked = false,
@@ -97,10 +97,10 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
 	canStackRight = false,
 	canUnstack = false,
 	onCardClick,
-	onSubtaskToggle,
-	onAddSubtask,
+	onSubcardToggle,
+	onAddSubcard,
 	onChecklistItemToggle,
-	onDuplicateTask,
+	onDuplicateCard,
 	onAddCard,
 	onUpdateColumnSettings,
 	onMoveLeft,
@@ -122,7 +122,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
 		},
 	});
 
-	const taskIds = tasks.map((t) => t.id);
+	const cardIds = cards.map((t) => t.id);
 	const columnAccentColor = column.color || "#3b82f6";
 	const isHighlighted = isOver || isDropTarget;
 
@@ -130,11 +130,11 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
 	const showCardDetails = isColumnCardDetailsVisible(column);
 	const shouldShowCards = shouldRenderColumnCards(column, {
 		hasActiveSearch,
-		matchedTaskCount: tasks.length,
+		matchedCardCount: cards.length,
 	});
 	const expandedBySearch = isTemporarilyExpandedBySearch(column, {
 		hasActiveSearch,
-		matchedTaskCount: tasks.length,
+		matchedCardCount: cards.length,
 	});
 
 	const menuGroups: ActionMenuGroup[] = [];
@@ -330,7 +330,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
 							borderColor: `${columnAccentColor}40`,
 						}}
 					>
-						{tasks.length}
+						{cards.length}
 					</span>
 					{!showCardsSetting && (
 						<span
@@ -366,7 +366,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
 				</div>
 			</div>
 
-			{/* Task Cards Container */}
+			{/* Cards Container */}
 			{shouldShowCards && (
 				<div
 					className={`flex-1 p-3 ${
@@ -383,25 +383,25 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
 					)}
 
 					<SortableContext
-						items={taskIds}
+						items={cardIds}
 						strategy={verticalListSortingStrategy}
 					>
-						{tasks.map((task) => (
-							<TaskCard
-								key={task.id}
-								task={task}
+						{cards.map((card) => (
+							<KanbanCard
+								key={card.id}
+								card={card}
 								customFields={customFields}
 								showCardDetails={showCardDetails}
 								onCardClick={onCardClick}
-								onSubtaskToggle={onSubtaskToggle}
-								onAddSubtask={onAddSubtask}
+								onSubcardToggle={onSubcardToggle}
+								onAddSubcard={onAddSubcard}
 								onChecklistItemToggle={onChecklistItemToggle}
-								onDuplicate={onDuplicateTask}
+								onDuplicate={onDuplicateCard}
 							/>
 						))}
 					</SortableContext>
 
-					{tasks.length === 0 && (
+					{cards.length === 0 && (
 						<div
 							className={`flex items-center justify-center ${
 								isStacked ? "h-20" : "h-32"

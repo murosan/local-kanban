@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Column } from "../types/task";
+import type { Column } from "../types/card";
 import {
 	resolveDuplicateSelectableColumns,
 	resolveInitialDuplicateColumnId,
-} from "./DuplicateTaskModal";
+} from "./DuplicateCardModal";
 
 const columns: Column[] = [
 	{ id: "col-done", name: "Done", order: 2, visible: true },
@@ -13,7 +13,7 @@ const columns: Column[] = [
 	{ id: "col-archived", name: "Archived", order: 4, archived: true },
 ];
 
-describe("DuplicateTaskModal column resolution", () => {
+describe("DuplicateCardModal column resolution", () => {
 	it("returns active columns sorted by order and excludes archived columns by default", () => {
 		const selectable = resolveDuplicateSelectableColumns(columns, "col-todo");
 		expect(selectable.map((c) => c.id)).toEqual([
@@ -24,7 +24,7 @@ describe("DuplicateTaskModal column resolution", () => {
 		]);
 	});
 
-	it("includes the task's current column when that column is archived", () => {
+	it("includes the card's current column when that column is archived", () => {
 		const selectable = resolveDuplicateSelectableColumns(
 			columns,
 			"col-archived",
@@ -50,7 +50,7 @@ describe("DuplicateTaskModal column resolution", () => {
 		).toBe("col-todo");
 	});
 
-	it("preserves empty column for subtasks without a column", () => {
+	it("preserves empty column for subcards without a column", () => {
 		expect(
 			resolveInitialDuplicateColumnId(
 				{ column_id: "", parent_id: "parent-1" },
@@ -59,7 +59,7 @@ describe("DuplicateTaskModal column resolution", () => {
 		).toBe("");
 	});
 
-	it("preserves assigned column for subtasks with a valid column", () => {
+	it("preserves assigned column for subcards with a valid column", () => {
 		expect(
 			resolveInitialDuplicateColumnId(
 				{ column_id: "col-done", parent_id: "parent-1" },

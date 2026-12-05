@@ -25,42 +25,42 @@ func TestSQLiteCache(t *testing.T) {
 	}
 	defer func() { _ = cache.Close() }()
 
-	task1 := &model.Task{
-		ID:        "task-1",
+	card1 := &model.Card{
+		ID:        "card-1",
 		Title:     "認証ミドルウェアの実装",
 		ColumnID:  "col-todo",
 		Rank:      "0|i00001:",
 		Tags:      []string{"backend", "go"},
 		CreatedAt: time.Now().UTC(),
 		UpdatedAt: time.Now().UTC(),
-		FilePath:  "/tmp/task-1.md",
+		FilePath:  "/tmp/card-1.md",
 		Content:   "JWT認証ロジックをテストします。",
 	}
 
-	task2 := &model.Task{
-		ID:        "task-2",
+	card2 := &model.Card{
+		ID:        "card-2",
 		Title:     "dnd-kit のドラッグ＆ドロップ調整",
 		ColumnID:  "col-in-progress",
 		Rank:      "0|i00002:",
 		Tags:      []string{"frontend", "react"},
 		CreatedAt: time.Now().UTC(),
 		UpdatedAt: time.Now().UTC(),
-		FilePath:  "/tmp/task-2.md",
+		FilePath:  "/tmp/card-2.md",
 		Content:   "LexoRank順序並び替えの動作検証",
 	}
 
 	// Test Upsert
-	if err := cache.UpsertTask(task1); err != nil {
-		t.Fatalf("failed to upsert task1: %v", err)
+	if err := cache.UpsertCard(card1); err != nil {
+		t.Fatalf("failed to upsert card1: %v", err)
 	}
-	if err := cache.UpsertTask(task2); err != nil {
-		t.Fatalf("failed to upsert task2: %v", err)
+	if err := cache.UpsertCard(card2); err != nil {
+		t.Fatalf("failed to upsert card2: %v", err)
 	}
 
-	// Test GetTaskByID
-	fetched1, err := cache.GetTaskByID("task-1")
+	// Test GetCardByID
+	fetched1, err := cache.GetCardByID("card-1")
 	if err != nil {
-		t.Fatalf("failed to get task-1 by id: %v", err)
+		t.Fatalf("failed to get card-1 by id: %v", err)
 	}
 	if fetched1.Title != "認証ミドルウェアの実装" {
 		t.Errorf("expected title '認証ミドルウェアの実装', got %q", fetched1.Title)
@@ -71,21 +71,21 @@ func TestSQLiteCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to search fts: %v", err)
 	}
-	if len(results) != 1 || results[0] != "task-1" {
-		t.Errorf("expected ['task-1'], got %v", results)
+	if len(results) != 1 || results[0] != "card-1" {
+		t.Errorf("expected ['card-1'], got %v", results)
 	}
 
 	resultsContent, err := cache.SearchFTS("LexoRank")
 	if err != nil {
 		t.Fatalf("failed to search fts for content: %v", err)
 	}
-	if len(resultsContent) != 1 || resultsContent[0] != "task-2" {
-		t.Errorf("expected ['task-2'], got %v", resultsContent)
+	if len(resultsContent) != 1 || resultsContent[0] != "card-2" {
+		t.Errorf("expected ['card-2'], got %v", resultsContent)
 	}
 
 	// Test Delete
-	if err := cache.DeleteTask("task-1"); err != nil {
-		t.Fatalf("failed to delete task1: %v", err)
+	if err := cache.DeleteCard("card-1"); err != nil {
+		t.Fatalf("failed to delete card1: %v", err)
 	}
 
 	resultsAfterDelete, err := cache.SearchFTS("認証")
@@ -116,33 +116,33 @@ func TestTagsCache(t *testing.T) {
 	t2Time := now.Add(-5 * time.Minute)
 	t3Time := now
 
-	task1 := &model.Task{
-		ID:        "task-1",
-		Title:     "Old task",
+	card1 := &model.Card{
+		ID:        "card-1",
+		Title:     "Old card",
 		ColumnID:  "col-todo",
 		Rank:      "0|a",
 		Tags:      []string{"old-tag", "shared-tag"},
 		CreatedAt: t1Time,
 		UpdatedAt: t1Time,
-		FilePath:  "/tmp/task-1.md",
+		FilePath:  "/tmp/card-1.md",
 	}
 
-	task2 := &model.Task{
-		ID:        "task-2",
-		Title:     "Medium task",
+	card2 := &model.Card{
+		ID:        "card-2",
+		Title:     "Medium card",
 		ColumnID:  "col-todo",
 		Rank:      "0|b",
 		Tags:      []string{"medium-tag", "shared-tag"},
 		CreatedAt: t2Time,
 		UpdatedAt: t2Time,
-		FilePath:  "/tmp/task-2.md",
+		FilePath:  "/tmp/card-2.md",
 	}
 
-	if err := cache.UpsertTask(task1); err != nil {
-		t.Fatalf("failed to upsert task1: %v", err)
+	if err := cache.UpsertCard(card1); err != nil {
+		t.Fatalf("failed to upsert card1: %v", err)
 	}
-	if err := cache.UpsertTask(task2); err != nil {
-		t.Fatalf("failed to upsert task2: %v", err)
+	if err := cache.UpsertCard(card2); err != nil {
+		t.Fatalf("failed to upsert card2: %v", err)
 	}
 
 	// 1. Check GetAllTags order (shared-tag updated at t2Time, medium-tag at t2Time, old-tag at t1Time)
@@ -159,19 +159,19 @@ func TestTagsCache(t *testing.T) {
 		t.Errorf("expected last tag to be 'old-tag', got %s", tags[2])
 	}
 
-	// 2. Update task1 to t3Time (newest) with 'new-tag' and 'old-tag'
-	task1Updated := &model.Task{
-		ID:        "task-1",
-		Title:     "Updated task",
+	// 2. Update card1 to t3Time (newest) with 'new-tag' and 'old-tag'
+	card1Updated := &model.Card{
+		ID:        "card-1",
+		Title:     "Updated card",
 		ColumnID:  "col-todo",
 		Rank:      "0|a",
 		Tags:      []string{"new-tag", "old-tag"},
 		CreatedAt: t1Time,
 		UpdatedAt: t3Time,
-		FilePath:  "/tmp/task-1.md",
+		FilePath:  "/tmp/card-1.md",
 	}
-	if err := cache.UpsertTask(task1Updated); err != nil {
-		t.Fatalf("failed to update task1: %v", err)
+	if err := cache.UpsertCard(card1Updated); err != nil {
+		t.Fatalf("failed to update card1: %v", err)
 	}
 
 	tagsAfterUpdate, err := cache.GetAllTags()
@@ -184,11 +184,11 @@ func TestTagsCache(t *testing.T) {
 		t.Errorf("expected top two tags to be 'new-tag' and 'old-tag', got %v", tagsAfterUpdate)
 	}
 
-	// 3. Test SyncAll rebuilds tags table properly from active tasks
-	allTasks := []*model.Task{
+	// 3. Test SyncAll rebuilds tags table properly from active cards
+	allCards := []*model.Card{
 		{
-			ID:        "task-a",
-			Title:     "Task A",
+			ID:        "card-a",
+			Title:     "Card A",
 			ColumnID:  "col-todo",
 			Rank:      "0|a",
 			Tags:      []string{"synced-a", "shared"},
@@ -197,8 +197,8 @@ func TestTagsCache(t *testing.T) {
 			FilePath:  "/tmp/a.md",
 		},
 		{
-			ID:        "task-b",
-			Title:     "Task B",
+			ID:        "card-b",
+			Title:     "Card B",
 			ColumnID:  "col-todo",
 			Rank:      "0|b",
 			Tags:      []string{"synced-b", "shared"},
@@ -207,7 +207,7 @@ func TestTagsCache(t *testing.T) {
 			FilePath:  "/tmp/b.md",
 		},
 	}
-	if err := cache.SyncAll(allTasks); err != nil {
+	if err := cache.SyncAll(allCards); err != nil {
 		t.Fatalf("failed to SyncAll: %v", err)
 	}
 
@@ -226,14 +226,14 @@ func TestTagsCache(t *testing.T) {
 	}
 }
 
-func TestSubtasksCache(t *testing.T) {
-	tmpDir, err := os.MkdirTemp("", "kanban_subtasks_test_*")
+func TestSubcardsCache(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("", "kanban_subcards_test_*")
 	if err != nil {
 		t.Fatalf("failed to create temp dir: %v", err)
 	}
 	defer func() { _ = os.RemoveAll(tmpDir) }()
 
-	dbPath := filepath.Join(tmpDir, "subtasks_test.db")
+	dbPath := filepath.Join(tmpDir, "subcards_test.db")
 	cache, err := NewSQLiteCache(dbPath)
 	if err != nil {
 		t.Fatalf("failed to init SQLiteCache: %v", err)
@@ -241,12 +241,12 @@ func TestSubtasksCache(t *testing.T) {
 	defer func() { _ = cache.Close() }()
 
 	now := time.Now().UTC()
-	parent := &model.Task{
+	parent := &model.Card{
 		ID:       "parent-1",
-		Title:    "Parent Task",
+		Title:    "Parent Card",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
-		Subtasks: []model.SubtaskRef{
+		Subcards: []model.SubcardRef{
 			{ID: "sub-1", Completed: false},
 			{ID: "sub-2", Completed: true},
 		},
@@ -255,10 +255,10 @@ func TestSubtasksCache(t *testing.T) {
 		FilePath:  "/tmp/parent.md",
 	}
 
-	sub1 := &model.Task{
+	sub1 := &model.Card{
 		ID:        "sub-1",
 		ParentID:  "parent-1",
-		Title:     "Subtask 1",
+		Title:     "Subcard 1",
 		ColumnID:  "col-todo",
 		Rank:      "0|a",
 		CreatedAt: now,
@@ -266,10 +266,10 @@ func TestSubtasksCache(t *testing.T) {
 		FilePath:  "/tmp/sub1.md",
 	}
 
-	sub2 := &model.Task{
+	sub2 := &model.Card{
 		ID:        "sub-2",
 		ParentID:  "parent-1",
-		Title:     "Subtask 2",
+		Title:     "Subcard 2",
 		ColumnID:  "col-done",
 		Rank:      "0|b",
 		CreatedAt: now,
@@ -277,37 +277,37 @@ func TestSubtasksCache(t *testing.T) {
 		FilePath:  "/tmp/sub2.md",
 	}
 
-	if err := cache.UpsertTask(parent); err != nil {
+	if err := cache.UpsertCard(parent); err != nil {
 		t.Fatalf("failed to upsert parent: %v", err)
 	}
-	if err := cache.UpsertTask(sub1); err != nil {
+	if err := cache.UpsertCard(sub1); err != nil {
 		t.Fatalf("failed to upsert sub1: %v", err)
 	}
-	if err := cache.UpsertTask(sub2); err != nil {
+	if err := cache.UpsertCard(sub2); err != nil {
 		t.Fatalf("failed to upsert sub2: %v", err)
 	}
 
-	subtasks, err := cache.GetSubtasksByParentID("parent-1")
+	subcards, err := cache.GetSubcardsByParentID("parent-1")
 	if err != nil {
-		t.Fatalf("failed to get subtasks: %v", err)
+		t.Fatalf("failed to get subcards: %v", err)
 	}
-	if len(subtasks) != 2 {
-		t.Fatalf("expected 2 subtasks, got %d", len(subtasks))
+	if len(subcards) != 2 {
+		t.Fatalf("expected 2 subcards, got %d", len(subcards))
 	}
-	if subtasks[0].ID != "sub-1" || subtasks[0].ParentID != "parent-1" {
-		t.Errorf("unexpected subtask 0: %+v", subtasks[0])
+	if subcards[0].ID != "sub-1" || subcards[0].ParentID != "parent-1" {
+		t.Errorf("unexpected subcard 0: %+v", subcards[0])
 	}
-	if subtasks[1].ID != "sub-2" || subtasks[1].ParentID != "parent-1" {
-		t.Errorf("unexpected subtask 1: %+v", subtasks[1])
+	if subcards[1].ID != "sub-2" || subcards[1].ParentID != "parent-1" {
+		t.Errorf("unexpected subcard 1: %+v", subcards[1])
 	}
 
-	// Verify parent task has Subtasks correctly retrieved
-	parentTasks, err := cache.GetTasksByColumnIDs([]string{"col-todo"})
+	// Verify parent card has Subcards correctly retrieved
+	parentCards, err := cache.GetCardsByColumnIDs([]string{"col-todo"})
 	if err != nil {
-		t.Fatalf("failed to get parent tasks: %v", err)
+		t.Fatalf("failed to get parent cards: %v", err)
 	}
-	var foundParent *model.Task
-	for _, pt := range parentTasks {
+	var foundParent *model.Card
+	for _, pt := range parentCards {
 		if pt.ID == "parent-1" {
 			foundParent = pt
 			break
@@ -316,23 +316,23 @@ func TestSubtasksCache(t *testing.T) {
 	if foundParent == nil {
 		t.Fatalf("expected to find parent-1 in col-todo")
 	}
-	if len(foundParent.Subtasks) != 2 {
-		t.Fatalf("expected parent to have 2 subtask refs, got %d", len(foundParent.Subtasks))
+	if len(foundParent.Subcards) != 2 {
+		t.Fatalf("expected parent to have 2 subcard refs, got %d", len(foundParent.Subcards))
 	}
-	if foundParent.Subtasks[0].ID != "sub-1" || foundParent.Subtasks[0].Completed != false {
-		t.Errorf("unexpected subtask ref 0: %+v", foundParent.Subtasks[0])
+	if foundParent.Subcards[0].ID != "sub-1" || foundParent.Subcards[0].Completed != false {
+		t.Errorf("unexpected subcard ref 0: %+v", foundParent.Subcards[0])
 	}
-	if foundParent.Subtasks[1].ID != "sub-2" || foundParent.Subtasks[1].Completed != true {
-		t.Errorf("unexpected subtask ref 1: %+v", foundParent.Subtasks[1])
+	if foundParent.Subcards[1].ID != "sub-2" || foundParent.Subcards[1].Completed != true {
+		t.Errorf("unexpected subcard ref 1: %+v", foundParent.Subcards[1])
 	}
 
-	// Test GetTasksByColumnIDs retrieves parent_id correctly
-	tasksInTodo, err := cache.GetTasksByColumnIDs([]string{"col-todo"})
+	// Test GetCardsByColumnIDs retrieves parent_id correctly
+	cardsInTodo, err := cache.GetCardsByColumnIDs([]string{"col-todo"})
 	if err != nil {
-		t.Fatalf("failed to get tasks by column: %v", err)
+		t.Fatalf("failed to get cards by column: %v", err)
 	}
-	if len(tasksInTodo) != 2 {
-		t.Fatalf("expected 2 tasks in col-todo, got %d", len(tasksInTodo))
+	if len(cardsInTodo) != 2 {
+		t.Fatalf("expected 2 cards in col-todo, got %d", len(cardsInTodo))
 	}
 }
 
@@ -346,8 +346,8 @@ func TestSearchFTSCustomFields(t *testing.T) {
 	defer func() { _ = c.Close() }()
 
 	now := time.Now().UTC()
-	task1 := &model.Task{
-		ID:        "task-cf-1",
+	card1 := &model.Card{
+		ID:        "card-cf-1",
 		Title:     "デザイン調整",
 		ColumnID:  "col-todo",
 		Rank:      "0|a",
@@ -397,8 +397,8 @@ func TestSearchFTSCustomFields(t *testing.T) {
 		},
 	}
 
-	task2 := &model.Task{
-		ID:        "task-cf-2",
+	card2 := &model.Card{
+		ID:        "card-cf-2",
 		Title:     "備品調達",
 		ColumnID:  "col-todo",
 		Rank:      "0|b",
@@ -453,11 +453,11 @@ func TestSearchFTSCustomFields(t *testing.T) {
 		},
 	}
 
-	if err := c.UpsertTask(task1); err != nil {
-		t.Fatalf("failed to upsert task1: %v", err)
+	if err := c.UpsertCard(card1); err != nil {
+		t.Fatalf("failed to upsert card1: %v", err)
 	}
-	if err := c.UpsertTask(task2); err != nil {
-		t.Fatalf("failed to upsert task2: %v", err)
+	if err := c.UpsertCard(card2); err != nil {
+		t.Fatalf("failed to upsert card2: %v", err)
 	}
 
 	testCases := []struct {
@@ -465,22 +465,22 @@ func TestSearchFTSCustomFields(t *testing.T) {
 		query   string
 		wantIDs []string
 	}{
-		{"dropdown short 1-char LIKE", "高", []string{"task-cf-1"}},
-		{"dropdown field name FTS5", "優先度", []string{"task-cf-1"}},
-		{"dropdown field name + value", "優先度 高", []string{"task-cf-1"}},
+		{"dropdown short 1-char LIKE", "高", []string{"card-cf-1"}},
+		{"dropdown field name FTS5", "優先度", []string{"card-cf-1"}},
+		{"dropdown field name + value", "優先度 高", []string{"card-cf-1"}},
 		{"dropdown field name + unselected value excluded", "優先度 低", nil},
 		{"dropdown unselected option excluded", "低", nil},
-		{"date full FTS5", "2026-08-28", []string{"task-cf-1"}},
-		{"link URL FTS5", "https://example.com/design-doc", []string{"task-cf-1"}},
-		{"checkbox true matches name", "緊急フラグ", []string{"task-cf-1"}},
+		{"date full FTS5", "2026-08-28", []string{"card-cf-1"}},
+		{"link URL FTS5", "https://example.com/design-doc", []string{"card-cf-1"}},
+		{"checkbox true matches name", "緊急フラグ", []string{"card-cf-1"}},
 		{"checkbox false excluded", "未チェック", nil},
 		{"disabled field excluded", "シークレットワード", nil},
-		{"number short 2-char LIKE", "42", []string{"task-cf-2"}},
-		{"checklist short 2-char LIKE", "牛乳", []string{"task-cf-2"}},
-		{"checklist long FTS5", "電動ドライバー", []string{"task-cf-2"}},
+		{"number short 2-char LIKE", "42", []string{"card-cf-2"}},
+		{"checklist short 2-char LIKE", "牛乳", []string{"card-cf-2"}},
+		{"checklist long FTS5", "電動ドライバー", []string{"card-cf-2"}},
 		{"checklist unselected options excluded", "不要アイテム", nil},
-		{"link list label FTS5", "調達カタログ", []string{"task-cf-2"}},
-		{"link list URL FTS5", "vendor-portal", []string{"task-cf-2"}},
+		{"link list label FTS5", "調達カタログ", []string{"card-cf-2"}},
+		{"link list URL FTS5", "vendor-portal", []string{"card-cf-2"}},
 	}
 
 	for _, tc := range testCases {
@@ -507,29 +507,29 @@ func TestSearchFTSCustomFields(t *testing.T) {
 	}
 
 	// Verify SyncAll preserves custom field indexing as well
-	if err := c.SyncAll([]*model.Task{task1, task2}); err != nil {
+	if err := c.SyncAll([]*model.Card{card1, card2}); err != nil {
 		t.Fatalf("SyncAll failed: %v", err)
 	}
 	gotAfterSync, err := c.SearchFTS("電動ドライバー")
 	if err != nil {
 		t.Fatalf("SearchFTS after SyncAll failed: %v", err)
 	}
-	if len(gotAfterSync) != 1 || gotAfterSync[0] != "task-cf-2" {
-		t.Errorf("expected ['task-cf-2'] after SyncAll, got %v", gotAfterSync)
+	if len(gotAfterSync) != 1 || gotAfterSync[0] != "card-cf-2" {
+		t.Errorf("expected ['card-cf-2'] after SyncAll, got %v", gotAfterSync)
 	}
 }
 
-func TestLegacyTasksFTSMigration(t *testing.T) {
+func TestLegacyCardsFTSMigration(t *testing.T) {
 	tmpDir := t.TempDir()
 	dbPath := filepath.Join(tmpDir, "legacy.db")
 
-	// Create a legacy DB without parent_id/subtasks in tasks and without custom_fields in tasks_fts
+	// Create a legacy DB without parent_id/subcards in cards and without custom_fields in cards_fts
 	rawDB, err := sql.Open("sqlite", dbPath)
 	if err != nil {
 		t.Fatalf("failed to open raw sqlite db: %v", err)
 	}
 	legacySchema := `
-	CREATE TABLE tasks (
+	CREATE TABLE cards (
 		id TEXT PRIMARY KEY,
 		title TEXT NOT NULL,
 		column_id TEXT NOT NULL,
@@ -541,7 +541,7 @@ func TestLegacyTasksFTSMigration(t *testing.T) {
 		custom_fields TEXT,
 		summary TEXT
 	);
-	CREATE VIRTUAL TABLE tasks_fts USING fts5(
+	CREATE VIRTUAL TABLE cards_fts USING fts5(
 		id UNINDEXED,
 		title,
 		content,
@@ -565,21 +565,21 @@ func TestLegacyTasksFTSMigration(t *testing.T) {
 	})
 	now := time.Now().UTC()
 	if _, err := rawDB.Exec(
-		`INSERT INTO tasks (id, title, column_id, rank, tags, created_at, updated_at, file_path, custom_fields, summary)
+		`INSERT INTO cards (id, title, column_id, rank, tags, created_at, updated_at, file_path, custom_fields, summary)
 		 VALUES (?, ?, 'col-todo', '0|a', '["backend"]', ?, ?, '/tmp/legacy.md', ?, '')`,
 		"legacy-1",
-		"レガシータスク",
+		"レガシーカード",
 		now,
 		now,
 		string(cfJSON),
 	); err != nil {
 		_ = rawDB.Close()
-		t.Fatalf("failed to insert legacy task: %v", err)
+		t.Fatalf("failed to insert legacy card: %v", err)
 	}
 	if _, err := rawDB.Exec(
-		`INSERT INTO tasks_fts (id, title, content, tags) VALUES (?, ?, ?, ?)`,
+		`INSERT INTO cards_fts (id, title, content, tags) VALUES (?, ?, ?, ?)`,
 		"legacy-1",
-		"レガシータスク",
+		"レガシーカード",
 		"本文に含まれる重要キーワード",
 		"backend",
 	); err != nil {
@@ -623,37 +623,37 @@ func TestPruneUnusedTagsOnUpdateAndDelete(t *testing.T) {
 	defer func() { _ = c.Close() }()
 
 	now := time.Now().UTC()
-	task1 := &model.Task{
-		ID:        "task-1",
-		Title:     "Task 1",
+	card1 := &model.Card{
+		ID:        "card-1",
+		Title:     "Card 1",
 		ColumnID:  "col-todo",
 		Rank:      "0|a",
 		Tags:      []string{"keep", "remove-me"},
 		CreatedAt: now,
 		UpdatedAt: now,
-		FilePath:  "/tmp/task-1.md",
+		FilePath:  "/tmp/card-1.md",
 	}
-	task2 := &model.Task{
-		ID:        "task-2",
-		Title:     "Task 2",
+	card2 := &model.Card{
+		ID:        "card-2",
+		Title:     "Card 2",
 		ColumnID:  "col-todo",
 		Rank:      "0|b",
-		Tags:      []string{"keep", "only-task2"},
+		Tags:      []string{"keep", "only-card2"},
 		CreatedAt: now,
 		UpdatedAt: now,
-		FilePath:  "/tmp/task-2.md",
+		FilePath:  "/tmp/card-2.md",
 	}
-	if err := c.UpsertTask(task1); err != nil {
-		t.Fatalf("UpsertTask task1 failed: %v", err)
+	if err := c.UpsertCard(card1); err != nil {
+		t.Fatalf("UpsertCard card1 failed: %v", err)
 	}
-	if err := c.UpsertTask(task2); err != nil {
-		t.Fatalf("UpsertTask task2 failed: %v", err)
+	if err := c.UpsertCard(card2); err != nil {
+		t.Fatalf("UpsertCard card2 failed: %v", err)
 	}
 
-	// Remove "remove-me" from task1
-	task1.Tags = []string{"keep"}
-	if err := c.UpsertTask(task1); err != nil {
-		t.Fatalf("UpsertTask task1 update failed: %v", err)
+	// Remove "remove-me" from card1
+	card1.Tags = []string{"keep"}
+	if err := c.UpsertCard(card1); err != nil {
+		t.Fatalf("UpsertCard card1 update failed: %v", err)
 	}
 
 	tags, err := c.GetAllTags()
@@ -666,9 +666,9 @@ func TestPruneUnusedTagsOnUpdateAndDelete(t *testing.T) {
 		}
 	}
 
-	// Delete task2 -> "only-task2" should be pruned, "keep" should remain
-	if err := c.DeleteTask("task-2"); err != nil {
-		t.Fatalf("DeleteTask task2 failed: %v", err)
+	// Delete card2 -> "only-card2" should be pruned, "keep" should remain
+	if err := c.DeleteCard("card-2"); err != nil {
+		t.Fatalf("DeleteCard card2 failed: %v", err)
 	}
 	tagsAfterDelete, err := c.GetAllTags()
 	if err != nil {

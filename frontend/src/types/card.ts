@@ -49,12 +49,12 @@ export interface CustomFieldValue {
 	enabled?: boolean;
 }
 
-export interface SubtaskRef {
+export interface SubcardRef {
 	id: string;
 	completed: boolean;
 }
 
-export interface Task {
+export interface Card {
 	version?: number;
 	id: string;
 	parent_id?: string;
@@ -68,10 +68,10 @@ export interface Task {
 	content?: string;
 	summary?: string;
 	file_path?: string;
-	subtasks?: SubtaskRef[];
-	subtasks_count?: number;
-	subtasks_completed_count?: number;
-	subtask_details?: Task[];
+	subcards?: SubcardRef[];
+	subcards_count?: number;
+	subcards_completed_count?: number;
+	subcard_details?: Card[];
 	completed?: boolean;
 }
 

@@ -1,6 +1,6 @@
-import type { Column, Task } from "../types/task";
+import type { Card, Column } from "../types/card";
 
-export interface TaskPosition {
+export interface CardPosition {
 	columnId: string;
 	index: number;
 	prevId: string;
@@ -9,41 +9,41 @@ export interface TaskPosition {
 
 export function findColumnIdForItem(
 	itemId: string,
-	tasks: Task[],
+	cards: Card[],
 	columns: Column[],
 ): string | undefined {
 	if (columns.some((col) => col.id === itemId)) {
 		return itemId;
 	}
-	return tasks.find((t) => t.id === itemId)?.column_id;
+	return cards.find((t) => t.id === itemId)?.column_id;
 }
 
-export function getTaskPosition(
-	tasks: Task[],
-	taskId: string,
-): TaskPosition | null {
-	const task = tasks.find((t) => t.id === taskId);
-	if (!task?.column_id) {
+export function getCardPosition(
+	cards: Card[],
+	cardId: string,
+): CardPosition | null {
+	const card = cards.find((t) => t.id === cardId);
+	if (!card?.column_id) {
 		return null;
 	}
 
-	const colTasks = tasks.filter((t) => t.column_id === task.column_id);
-	const index = colTasks.findIndex((t) => t.id === taskId);
+	const colCards = cards.filter((t) => t.column_id === card.column_id);
+	const index = colCards.findIndex((t) => t.id === cardId);
 	if (index === -1) {
 		return null;
 	}
 
 	return {
-		columnId: task.column_id,
+		columnId: card.column_id,
 		index,
-		prevId: index > 0 ? colTasks[index - 1].id : "",
-		nextId: index < colTasks.length - 1 ? colTasks[index + 1].id : "",
+		prevId: index > 0 ? colCards[index - 1].id : "",
+		nextId: index < colCards.length - 1 ? colCards[index + 1].id : "",
 	};
 }
 
-export function hasTaskPositionChanged(
-	initialPos: TaskPosition | null,
-	finalPos: TaskPosition | null,
+export function hasCardPositionChanged(
+	initialPos: CardPosition | null,
+	finalPos: CardPosition | null,
 ): boolean {
 	if (!finalPos) {
 		return false;
@@ -58,71 +58,71 @@ export function hasTaskPositionChanged(
 	);
 }
 
-export function moveTaskInList(
-	tasks: Task[],
+export function moveCardInList(
+	cards: Card[],
 	activeId: string,
 	targetColumnId: string,
 	targetIndexInColumn: number,
-): Task[] {
-	const activeIndex = tasks.findIndex((t) => t.id === activeId);
+): Card[] {
+	const activeIndex = cards.findIndex((t) => t.id === activeId);
 	if (activeIndex === -1) {
-		return tasks;
+		return cards;
 	}
 
-	const currentTask = tasks[activeIndex];
-	const currentColTasks = tasks.filter((t) => t.column_id === targetColumnId);
+	const currentCard = cards[activeIndex];
+	const currentColCards = cards.filter((t) => t.column_id === targetColumnId);
 
-	const withoutActive = tasks.filter((t) => t.id !== activeId);
-	const targetColTasks = withoutActive.filter(
+	const withoutActive = cards.filter((t) => t.id !== activeId);
+	const targetColCards = withoutActive.filter(
 		(t) => t.column_id === targetColumnId,
 	);
 	const clampedIndex = Math.max(
 		0,
-		Math.min(targetIndexInColumn, targetColTasks.length),
+		Math.min(targetIndexInColumn, targetColCards.length),
 	);
 
-	if (currentTask.column_id === targetColumnId) {
-		const currentIndexInCol = currentColTasks.findIndex(
+	if (currentCard.column_id === targetColumnId) {
+		const currentIndexInCol = currentColCards.findIndex(
 			(t) => t.id === activeId,
 		);
 		if (currentIndexInCol === clampedIndex) {
-			return tasks;
+			return cards;
 		}
 	}
 
-	const movedTask: Task = {
-		...currentTask,
+	const movedCard: Card = {
+		...currentCard,
 		column_id: targetColumnId,
 	};
 
-	if (targetColTasks.length === 0) {
-		return [...withoutActive, movedTask];
+	if (targetColCards.length === 0) {
+		return [...withoutActive, movedCard];
 	}
 
 	const result = [...withoutActive];
-	if (clampedIndex < targetColTasks.length) {
-		const nextTask = targetColTasks[clampedIndex];
-		const insertAt = result.findIndex((t) => t.id === nextTask.id);
+	if (clampedIndex < targetColCards.length) {
+		const nextCard = targetColCards[clampedIndex];
+		const insertAt = result.findIndex((t) => t.id === nextCard.id);
 		if (insertAt !== -1) {
-			result.splice(insertAt, 0, movedTask);
+			result.splice(insertAt, 0, movedCard);
 			return result;
 		}
 	} else {
-		const prevTask = targetColTasks[targetColTasks.length - 1];
-		const prevAt = result.findIndex((t) => t.id === prevTask.id);
+		const prevCard = targetColCards[targetColCards.length - 1];
+		const prevAt = result.findIndex((t) => t.id === prevCard.id);
 		if (prevAt !== -1) {
-			result.splice(prevAt + 1, 0, movedTask);
+			result.splice(prevAt + 1, 0, movedCard);
 			return result;
 		}
 	}
 
-	result.push(movedTask);
+	result.push(movedCard);
 	return result;
 }
 
 export interface CrossColumnInsertParams {
 	overId: string;
-	overColumnTasks: Task[];
+	overColumnCards: Card[];
 	isOverColumnContainer: boolean;
 	isBelowOverItem: boolean;
 	isAboveColumnItems?: boolean;
@@ -130,21 +130,21 @@ export interface CrossColumnInsertParams {
 
 export function resolveCrossColumnInsertIndex({
 	overId,
-	overColumnTasks,
+	overColumnCards,
 	isOverColumnContainer,
 	isBelowOverItem,
 	isAboveColumnItems = false,
 }: CrossColumnInsertParams): number {
 	if (isOverColumnContainer) {
-		if (overColumnTasks.length === 0 || isAboveColumnItems) {
+		if (overColumnCards.length === 0 || isAboveColumnItems) {
 			return 0;
 		}
-		return overColumnTasks.length;
+		return overColumnCards.length;
 	}
 
-	const overIndex = overColumnTasks.findIndex((t) => t.id === overId);
+	const overIndex = overColumnCards.findIndex((t) => t.id === overId);
 	if (overIndex === -1) {
-		return overColumnTasks.length;
+		return overColumnCards.length;
 	}
 
 	return isBelowOverItem ? overIndex + 1 : overIndex;

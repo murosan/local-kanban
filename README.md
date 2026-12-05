@@ -76,7 +76,7 @@ docker compose -f docker-compose.prod.yml down
 
 ## 🤖 MCP (Model Context Protocol) サーバー連携
 
-LocalKanban は MCP サーバー機能を内蔵しており、Cursor, Claude Desktop, MCP Inspector 等の AI エージェントからカンバンタスクを直接操作・検索・作成できます。
+LocalKanban は MCP サーバー機能を内蔵しており、Cursor, Claude Desktop, MCP Inspector 等の AI エージェントからカンバンカードを直接操作・検索・作成できます。
 
 ### 接続 URL / コマンド
 
@@ -111,11 +111,11 @@ npx @modelcontextprotocol/inspector
 
 | Tool 名              | 説明                           | 引数 (Parameters)                                                                                      |
 | :------------------- | :----------------------------- | :----------------------------------------------------------------------------------------------------- |
-| `get_tasks`          | タスク一覧の取得               | `status` (string, optional), `tag` (string, optional), `limit` (number)                                |
-| `create_task`        | 新規タスク (Markdown) の作成   | `title` (string, required), `description` (string), `status` (string), `tags` (array of string)        |
-| `update_task`        | タスクの包括的プロパティ更新   | `task_id` (string, required), `title`, `description`, `status`, `tags`, `target_rank`, `custom_fields` |
-| `update_task_status` | タスクのステータス・順序更新   | `task_id` (string, required), `new_status` (string, required), `target_rank` (string)                  |
-| `search_tasks_fts`   | SQLite FTS5 による高速全文検索 | `query` (string, required)                                                                             |
+| `get_cards`          | カード一覧の取得               | `status` (string, optional), `tag` (string, optional), `limit` (number)                                |
+| `create_card`        | 新規カード (Markdown) の作成   | `title` (string, required), `description` (string), `status` (string), `tags` (array of string)        |
+| `update_card`        | カードの包括的プロパティ更新   | `card_id` (string, required), `title`, `description`, `status`, `tags`, `target_rank`, `custom_fields` |
+| `update_card_status` | カードのステータス・順序更新   | `card_id` (string, required), `new_status` (string, required), `target_rank` (string)                  |
+| `search_cards_fts`   | SQLite FTS5 による高速全文検索 | `query` (string, required)                                                                             |
 
 ---
 
@@ -125,13 +125,13 @@ npx @modelcontextprotocol/inspector
 
 ```bash
 # Web UI および REST API サーバーの起動
-localkanban start --port 3737 --tasks-dir ./tasks
+localkanban start --port 3737 --cards-dir ./cards
 
-# CLIからの高速タスク追加
+# CLIからの高速カード追加
 localkanban add "バックエンド認証機能の実装" --status col-todo --tags "backend,go" --desc "JWT検証ミドルウェアの作成"
 
 # MCP STDIO サーバーの起動
-localkanban mcp --tasks-dir ./tasks
+localkanban mcp --cards-dir ./cards
 
 # ヘルプ表示
 localkanban help
@@ -151,16 +151,16 @@ Chrome や Safari から「アプリとしてインストール」してスタ�
 | :---------- | :----------- | :----------------------- |
 | `PORT`      | `3737`       | ポート番号               |
 | `HOST`      | `0.0.0.0`    | バインドホスト           |
-| `TASKS_DIR` | `/app/tasks` | Markdownファイルの保存先 |
+| `CARDS_DIR` | `/app/cards` | Markdownファイルの保存先 |
 
 ---
 
 ## 📡 REST API エンドポイント
 
-- `GET /api/tasks` - タスク一覧取得 (クエリ `?q=...` で SQLite FTS5 全文検索)
-- `POST /api/tasks` - タスク作成
-- `PUT /api/tasks/{id}` - タスク更新
-- `DELETE /api/tasks/{id}` - タスク削除
+- `GET /api/cards` - カード一覧取得 (クエリ `?q=...` で SQLite FTS5 全文検索)
+- `POST /api/cards` - カード作成
+- `PUT /api/cards/{id}` - カード更新
+- `DELETE /api/cards/{id}` - カード削除
 - `GET /api/config` / `PUT /api/config` - ボード・カラム・テーマ設定
 - `GET /mcp/sse` - MCP (Model Context Protocol) SSE エンドポイント
 

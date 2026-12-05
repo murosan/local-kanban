@@ -33,8 +33,8 @@ export const CopyButton: React.FC<CopyButtonProps> = ({
 					command: "--copy",
 					commandfor: targetId,
 				} as Record<string, string>)}
-				data-copied-message={t("taskModal.copied")}
-				data-failed-message={t("taskModal.copyFailed")}
+				data-copied-message={t("cardModal.copied")}
+				data-failed-message={t("cardModal.copyFailed")}
 				aria-label={ariaLabel}
 				title={ariaLabel}
 				onClick={(e) => e.stopPropagation()}

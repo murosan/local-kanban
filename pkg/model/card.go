@@ -40,7 +40,7 @@ type CustomFieldDef struct {
 	Options []CustomFieldOption `json:"options,omitempty" yaml:"options,omitempty"`
 }
 
-const CurrentTaskVersion = 2
+const CurrentCardVersion = 2
 
 type CustomFieldValue struct {
 	ID      string              `json:"id"                 yaml:"id"`
@@ -52,7 +52,7 @@ type CustomFieldValue struct {
 	Enabled bool                `json:"enabled"            yaml:"enabled"`
 }
 
-// CloneCustomFields returns a deep copy of fields with cleared instance IDs so a duplicated task
+// CloneCustomFields returns a deep copy of fields with cleared instance IDs so a duplicated card
 // gets fresh unique IDs upon save while preserving FieldID, options, enabled state, and values.
 func CloneCustomFields(fields []CustomFieldValue) []CustomFieldValue {
 	if len(fields) == 0 {
@@ -305,13 +305,13 @@ func extractCustomFieldValueText(v any) string {
 	}
 }
 
-type SubtaskRef struct {
+type SubcardRef struct {
 	ID        string `json:"id"        yaml:"id"`
 	Completed bool   `json:"completed" yaml:"completed"`
 }
 
-// Task represents a kanban task card and its associated markdown file structure.
-type Task struct {
+// Card represents a kanban card and its associated markdown file structure.
+type Card struct {
 	Version      int                `json:"version"                 yaml:"version"`
 	ID           string             `json:"id"                      yaml:"id"`
 	ParentID     string             `json:"parent_id,omitempty"     yaml:"parent_id,omitempty"`
@@ -323,13 +323,13 @@ type Task struct {
 	UpdatedAt    time.Time          `json:"updated_at"              yaml:"updated_at"`
 	CustomFields []CustomFieldValue `json:"custom_fields,omitempty" yaml:"custom_fields,omitempty"`
 
-	// Subtasks references defined on parent task (SSOT)
-	Subtasks []SubtaskRef `json:"subtasks,omitempty" yaml:"subtasks,omitempty"`
+	// Subcards references defined on parent card (SSOT)
+	Subcards []SubcardRef `json:"subcards,omitempty" yaml:"subcards,omitempty"`
 
-	// Subtask computed / populated fields for API responses
-	SubtasksCount          int  `json:"subtasks_count,omitempty"           yaml:"-"`
-	SubtasksCompletedCount int  `json:"subtasks_completed_count,omitempty" yaml:"-"`
-	SubtaskDetails         any  `json:"subtask_details,omitempty"          yaml:"-"`
+	// Subcard computed / populated fields for API responses
+	SubcardsCount          int  `json:"subcards_count,omitempty"           yaml:"-"`
+	SubcardsCompletedCount int  `json:"subcards_completed_count,omitempty" yaml:"-"`
+	SubcardDetails         any  `json:"subcard_details,omitempty"          yaml:"-"`
 	Completed              bool `json:"completed,omitempty"                yaml:"-"`
 
 	// Body content of the markdown file (after frontmatter)

@@ -3,7 +3,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 import { PRESET_THEMES } from "../constants/themePresets";
 import { useI18n } from "../i18n/useI18n";
-import type { ThemeConfig } from "../types/task";
+import type { ThemeConfig } from "../types/card";
 import { DEFAULT_CUSTOM_THEME_COLORS } from "../utils/customTheme";
 
 function resolveInitialColors(currentTheme?: ThemeConfig) {

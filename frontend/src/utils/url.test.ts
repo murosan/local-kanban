@@ -22,8 +22,8 @@ describe("getSafeUrl", () => {
 		expect(getSafeUrl("https://example.com/path?query=1")).toBe(
 			"https://example.com/path?query=1",
 		);
-		expect(getSafeUrl("http://localhost:3737/api/tasks")).toBe(
-			"http://localhost:3737/api/tasks",
+		expect(getSafeUrl("http://localhost:3737/api/cards")).toBe(
+			"http://localhost:3737/api/cards",
 		);
 		expect(getSafeUrl("http://127.0.0.1:5173")).toBe("http://127.0.0.1:5173");
 		expect(getSafeUrl("http://[::1]:3737")).toBe("http://[::1]:3737");

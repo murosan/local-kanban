@@ -30,7 +30,7 @@ describe("buildDuplicateTitle", () => {
 	});
 
 	it("trims surrounding whitespace and handles empty titles safely", () => {
-		expect(buildDuplicateTitle("  My Task  ", "Copy")).toBe("My Task (Copy)");
+		expect(buildDuplicateTitle("  My Card  ", "Copy")).toBe("My Card (Copy)");
 		expect(buildDuplicateTitle("   ", "コピー")).toBe("コピー");
 	});
 });

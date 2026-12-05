@@ -27,71 +27,71 @@ import type React from "react";
 import { useState } from "react";
 import { useI18n } from "../../i18n/useI18n";
 import {
-	createTask,
-	deleteTask,
-	fetchTaskById,
-	updateTask,
+	createCard,
+	deleteCard,
+	fetchCardById,
+	updateCard,
 } from "../../services/api";
-import type { Column, Task } from "../../types/task";
-import { SortableSubtaskItem } from "./SortableSubtaskItem";
+import type { Card, Column } from "../../types/card";
+import { SortableSubcardItem } from "./SortableSubcardItem";
 
-interface TaskHierarchySectionProps {
-	task: Task;
+interface CardHierarchySectionProps {
+	card: Card;
 	columns: Column[];
 	currentColumnId: string;
 	currentParentId: string | undefined;
-	parentTask: Task | null;
-	subtasks: Task[];
-	subtaskActionTarget: Task | null;
-	onSetSubtaskActionTarget: (target: Task | null) => void;
+	parentCard: Card | null;
+	subcards: Card[];
+	subcardActionTarget: Card | null;
+	onSetSubcardActionTarget: (target: Card | null) => void;
 	isUnlinkParentModalOpen: boolean;
 	onSetIsUnlinkParentModalOpen: (open: boolean) => void;
 	onParentChange: (
 		newParentId: string,
-		newParentTask: Task | null,
+		newParentCard: Card | null,
 		newColumnId?: string,
 	) => void;
-	onSubtasksChange: React.Dispatch<React.SetStateAction<Task[]>>;
+	onSubcardsChange: React.Dispatch<React.SetStateAction<Card[]>>;
 	onReloadHierarchy: (overrideParentId?: string) => Promise<void>;
-	onSaveSubtasks: (
-		taskId: string,
-		subtasks: { id: string; completed: boolean }[],
+	onSaveSubcards: (
+		cardId: string,
+		subcards: { id: string; completed: boolean }[],
 	) => Promise<void>;
 	onRefreshBoard: () => Promise<void>;
-	onOpenTask?: (task: Task) => void;
+	onOpenCard?: (card: Card) => void;
 }
 
-export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
-	task,
+export const CardHierarchySection: React.FC<CardHierarchySectionProps> = ({
+	card,
 	columns,
 	currentColumnId,
 	currentParentId,
-	parentTask,
-	subtasks,
-	subtaskActionTarget,
-	onSetSubtaskActionTarget,
+	parentCard,
+	subcards,
+	subcardActionTarget,
+	onSetSubcardActionTarget,
 	isUnlinkParentModalOpen,
 	onSetIsUnlinkParentModalOpen,
 	onParentChange,
-	onSubtasksChange,
+	onSubcardsChange,
 	onReloadHierarchy,
-	onSaveSubtasks,
+	onSaveSubcards,
 	onRefreshBoard,
-	onOpenTask,
+	onOpenCard,
 }) => {
 	const { t } = useI18n();
 	const [isHierarchyOpen, setIsHierarchyOpen] = useState(() =>
-		Boolean(task.parent_id || (task.subtasks && task.subtasks.length > 0)),
+		Boolean(card.parent_id || (card.subcards && card.subcards.length > 0)),
 	);
-	const [newSubtaskInput, setNewSubtaskInput] = useState("");
+	const [newSubcardInput, setNewSubcardInput] = useState("");
 	const [inputParentId, setInputParentId] = useState("");
-	const [inputSubtaskId, setInputSubtaskId] = useState("");
-	const [isCreatingSubtask, setIsCreatingSubtask] = useState(false);
+	const [inputSubcardId, setInputSubcardId] = useState("");
+	const [isCreatingSubcard, setIsCreatingSubcard] = useState(false);
 	const [isSettingParentOpen, setIsSettingParentOpen] = useState(false);
-	const [isAddingNewSubtask, setIsAddingNewSubtask] = useState(false);
+	const [isAddingNewSubcard, setIsAddingNewSubcard] = useState(false);
 	const [isLinkingExistingOpen, setIsLinkingExistingOpen] = useState(false);
 	const [isChangingParentOpen, setIsChangingParentOpen] = useState(false);
-	const [unlinkSubtaskColumnId, setUnlinkSubtaskColumnId] = useState("");
+	const [unlinkSubcardColumnId, setUnlinkSubcardColumnId] = useState("");
 	const [unlinkParentColumnId, setUnlinkParentColumnId] = useState("");
 
 	const hasValidColumn = (colId?: string) =>
@@ -104,20 +104,20 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 		return columns[0]?.id || "";
 	};
 
-	const needsColumnForSubtaskUnlink = Boolean(
-		subtaskActionTarget && !hasValidColumn(subtaskActionTarget.column_id),
+	const needsColumnForSubcardUnlink = Boolean(
+		subcardActionTarget && !hasValidColumn(subcardActionTarget.column_id),
 	);
-	const selectedSubtaskUnlinkColumnId = hasValidColumn(unlinkSubtaskColumnId)
-		? unlinkSubtaskColumnId
-		: getDefaultUnlinkColumnId(task.column_id);
+	const selectedSubcardUnlinkColumnId = hasValidColumn(unlinkSubcardColumnId)
+		? unlinkSubcardColumnId
+		: getDefaultUnlinkColumnId(card.column_id);
 
 	const needsColumnForParentUnlink = !hasValidColumn(currentColumnId);
 	const selectedParentUnlinkColumnId = hasValidColumn(unlinkParentColumnId)
 		? unlinkParentColumnId
-		: getDefaultUnlinkColumnId(parentTask?.column_id);
+		: getDefaultUnlinkColumnId(parentCard?.column_id);
 
-	// Auto-expand when hierarchy data arrives for the current task
-	const hasHierarchy = Boolean(currentParentId || subtasks.length > 0);
+	// Auto-expand when hierarchy data arrives for the current card
+	const hasHierarchy = Boolean(currentParentId || subcards.length > 0);
 	const [prevHasHierarchy, setPrevHasHierarchy] = useState(hasHierarchy);
 	if (hasHierarchy !== prevHasHierarchy) {
 		setPrevHasHierarchy(hasHierarchy);
@@ -126,7 +126,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 		}
 	}
 
-	const subtaskSensors = useSensors(
+	const subcardSensors = useSensors(
 		useSensor(PointerSensor, {
 			activationConstraint: { distance: 5 },
 		}),
@@ -135,51 +135,51 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 		}),
 	);
 
-	const handleAddSubtask = async () => {
-		if (!newSubtaskInput.trim() || isCreatingSubtask) return;
+	const handleAddSubcard = async () => {
+		if (!newSubcardInput.trim() || isCreatingSubcard) return;
 
-		const titleToAdd = newSubtaskInput.trim();
-		setIsCreatingSubtask(true);
+		const titleToAdd = newSubcardInput.trim();
+		setIsCreatingSubcard(true);
 		try {
-			await createTask({
-				parent_id: task.id,
+			await createCard({
+				parent_id: card.id,
 				title: titleToAdd,
 				column_id: "",
 			});
-			setNewSubtaskInput("");
+			setNewSubcardInput("");
 			await onReloadHierarchy();
 			await onRefreshBoard();
 		} catch (err) {
-			console.error("Failed to create subtask:", err);
+			console.error("Failed to create subcard:", err);
 		} finally {
-			setIsCreatingSubtask(false);
+			setIsCreatingSubcard(false);
 		}
 	};
 
-	const handleToggleSubtask = async (sub: Task) => {
+	const handleToggleSubcard = async (sub: Card) => {
 		const newCompleted = !sub.completed;
-		const currentSubtaskRefs = subtasks.map((s) => ({
+		const currentSubcardRefs = subcards.map((s) => ({
 			id: s.id,
 			completed: s.id === sub.id ? newCompleted : Boolean(s.completed),
 		}));
-		onSubtasksChange((prev) =>
+		onSubcardsChange((prev) =>
 			prev.map((s) =>
 				s.id === sub.id ? { ...s, completed: newCompleted } : s,
 			),
 		);
 		try {
-			await onSaveSubtasks(task.id, currentSubtaskRefs);
+			await onSaveSubcards(card.id, currentSubcardRefs);
 		} catch (err) {
-			console.error("Failed to toggle subtask:", err);
+			console.error("Failed to toggle subcard:", err);
 			await onReloadHierarchy();
 		}
 	};
 
-	const handleUnlinkSubtask = async (sub: Task, columnIdToSet?: string) => {
-		const remainingSubtasks = subtasks.filter((s) => s.id !== sub.id);
-		onSubtasksChange(remainingSubtasks);
-		onSetSubtaskActionTarget(null);
-		setUnlinkSubtaskColumnId("");
+	const handleUnlinkSubcard = async (sub: Card, columnIdToSet?: string) => {
+		const remainingSubcards = subcards.filter((s) => s.id !== sub.id);
+		onSubcardsChange(remainingSubcards);
+		onSetSubcardActionTarget(null);
+		setUnlinkSubcardColumnId("");
 		try {
 			const payload: { parent_id: string; column_id?: string } = {
 				parent_id: "",
@@ -187,49 +187,49 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 			if (columnIdToSet) {
 				payload.column_id = columnIdToSet;
 			}
-			await updateTask(sub.id, payload);
+			await updateCard(sub.id, payload);
 			await onReloadHierarchy();
 			await onRefreshBoard();
 		} catch (err) {
-			console.error("Failed to unlink subtask:", err);
+			console.error("Failed to unlink subcard:", err);
 			await onReloadHierarchy();
 		}
 	};
 
-	const handleConfirmDeleteSubtask = async (sub: Task) => {
-		const remainingSubtasks = subtasks.filter((s) => s.id !== sub.id);
-		onSubtasksChange(remainingSubtasks);
-		onSetSubtaskActionTarget(null);
+	const handleConfirmDeleteSubcard = async (sub: Card) => {
+		const remainingSubcards = subcards.filter((s) => s.id !== sub.id);
+		onSubcardsChange(remainingSubcards);
+		onSetSubcardActionTarget(null);
 		try {
-			await deleteTask(sub.id);
+			await deleteCard(sub.id);
 			await onReloadHierarchy();
 			await onRefreshBoard();
 		} catch (err) {
-			console.error("Failed to delete subtask:", err);
+			console.error("Failed to delete subcard:", err);
 			await onReloadHierarchy();
 		}
 	};
 
-	const handleSubtaskDragEnd = async (event: DragEndEvent) => {
+	const handleSubcardDragEnd = async (event: DragEndEvent) => {
 		const { active, over } = event;
 		if (!over || active.id === over.id) return;
 
-		const oldIndex = subtasks.findIndex((s) => s.id === active.id);
-		const newIndex = subtasks.findIndex((s) => s.id === over.id);
+		const oldIndex = subcards.findIndex((s) => s.id === active.id);
+		const newIndex = subcards.findIndex((s) => s.id === over.id);
 		if (oldIndex === -1 || newIndex === -1) return;
 
-		const reordered = arrayMove(subtasks, oldIndex, newIndex);
-		onSubtasksChange(reordered);
+		const reordered = arrayMove(subcards, oldIndex, newIndex);
+		onSubcardsChange(reordered);
 
-		const newSubtaskRefs = reordered.map((s) => ({
+		const newSubcardRefs = reordered.map((s) => ({
 			id: s.id,
 			completed: Boolean(s.completed),
 		}));
 
 		try {
-			await onSaveSubtasks(task.id, newSubtaskRefs);
+			await onSaveSubcards(card.id, newSubcardRefs);
 		} catch (err) {
-			console.error("Failed to reorder subtask:", err);
+			console.error("Failed to reorder subcard:", err);
 			await onReloadHierarchy();
 		}
 	};
@@ -237,22 +237,22 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 	const handleSetParent = async (newParentId: string) => {
 		const pId = newParentId.trim();
 		if (!pId) return;
-		if (pId === task.id) {
+		if (pId === card.id) {
 			alert(
-				t("taskModal.cannotSelfParent") ||
-					"自分自身を親タスクに設定することはできません",
+				t("cardModal.cannotSelfParent") ||
+					"自分自身を親カードに設定することはできません",
 			);
 			return;
 		}
 		try {
-			const p = await fetchTaskById(pId);
+			const p = await fetchCardById(pId);
 			if (!p?.id) {
 				alert(
-					t("taskModal.taskNotFound") || "指定されたIDのカードが見つかりません",
+					t("cardModal.cardNotFound") || "指定されたIDのカードが見つかりません",
 				);
 				return;
 			}
-			await updateTask(task.id, { parent_id: p.id });
+			await updateCard(card.id, { parent_id: p.id });
 			onParentChange(p.id, p);
 			setInputParentId("");
 			setIsSettingParentOpen(false);
@@ -264,14 +264,14 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 			const msg =
 				err instanceof Error && err.message
 					? err.message
-					: t("taskModal.taskNotFound") ||
+					: t("cardModal.cardNotFound") ||
 						"指定されたIDのカードが見つかりません";
 			alert(msg);
 		}
 	};
 
 	const handleUnlinkParent = () => {
-		setUnlinkParentColumnId(getDefaultUnlinkColumnId(parentTask?.column_id));
+		setUnlinkParentColumnId(getDefaultUnlinkColumnId(parentCard?.column_id));
 		onSetIsUnlinkParentModalOpen(true);
 	};
 
@@ -286,7 +286,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 			if (colToSet) {
 				payload.column_id = colToSet;
 			}
-			await updateTask(task.id, payload);
+			await updateCard(card.id, payload);
 			onParentChange("", null, colToSet);
 			setInputParentId("");
 			setIsChangingParentOpen(false);
@@ -299,47 +299,47 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 		}
 	};
 
-	const handleAttachExistingTask = async (targetSubtaskId: string) => {
-		const sId = targetSubtaskId.trim();
+	const handleAttachExistingCard = async (targetSubcardId: string) => {
+		const sId = targetSubcardId.trim();
 		if (!sId) return;
-		if (sId === task.id) {
+		if (sId === card.id) {
 			alert(
-				t("taskModal.cannotSelfSubtask") ||
-					"自分自身をサブタスクに設定することはできません",
+				t("cardModal.cannotSelfSubcard") ||
+					"自分自身をサブカードに設定することはできません",
 			);
 			return;
 		}
-		if (subtasks.some((s) => s.id === sId)) {
-			alert(t("taskModal.alreadySubtask") || "既にこのタスクのサブタスクです");
+		if (subcards.some((s) => s.id === sId)) {
+			alert(t("cardModal.alreadySubcard") || "既にこのカードのサブカードです");
 			return;
 		}
 		try {
-			const sub = await fetchTaskById(sId);
+			const sub = await fetchCardById(sId);
 			if (!sub?.id) {
 				alert(
-					t("taskModal.taskNotFound") || "指定されたIDのカードが見つかりません",
+					t("cardModal.cardNotFound") || "指定されたIDのカードが見つかりません",
 				);
 				return;
 			}
-			await updateTask(sub.id, { parent_id: task.id });
-			setInputSubtaskId("");
+			await updateCard(sub.id, { parent_id: card.id });
+			setInputSubcardId("");
 			setIsLinkingExistingOpen(false);
 			await onReloadHierarchy();
 			await onRefreshBoard();
 		} catch (err) {
-			console.error("Failed to attach existing card as subtask:", err);
+			console.error("Failed to attach existing card as subcard:", err);
 			const msg =
 				err instanceof Error && err.message
 					? err.message
-					: t("taskModal.taskNotFound") ||
+					: t("cardModal.cardNotFound") ||
 						"指定されたIDのカードが見つかりません";
 			alert(msg);
 		}
 	};
 
-	const completedCount = subtasks.filter((s) => Boolean(s.completed)).length;
+	const completedCount = subcards.filter((s) => Boolean(s.completed)).length;
 	const progressPercent = Math.round(
-		(completedCount / (subtasks.length || 1)) * 100,
+		(completedCount / (subcards.length || 1)) * 100,
 	);
 
 	return (
@@ -353,32 +353,32 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 					<div className="flex items-center space-x-2 text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider min-w-0">
 						<ListTree className="w-4 h-4 text-blue-500 shrink-0" />
 						<span className="shrink-0">
-							{t("taskModal.hierarchyLabel") || "サブタスク・親タスク"}
+							{t("cardModal.hierarchyLabel") || "サブカード・親カード"}
 						</span>
 						{currentParentId && (
 							<span className="text-[10px] font-mono text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20 font-semibold normal-case truncate max-w-[150px]">
-								{t("taskModal.parentTask")}:{" "}
-								{parentTask?.title || currentParentId}
+								{t("cardModal.parentCard")}:{" "}
+								{parentCard?.title || currentParentId}
 							</span>
 						)}
-						{subtasks.length > 0 && (
+						{subcards.length > 0 && (
 							<span className="text-[10px] font-mono text-blue-500 bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20 font-bold shrink-0">
-								{subtasks.length}
+								{subcards.length}
 							</span>
 						)}
-						{!currentParentId && subtasks.length === 0 && (
+						{!currentParentId && subcards.length === 0 && (
 							<span className="text-[10px] text-[var(--text-muted)] font-normal normal-case">
-								({t("taskModal.notSet") || "未設定"})
+								({t("cardModal.notSet") || "未設定"})
 							</span>
 						)}
 					</div>
 
 					<div className="flex items-center space-x-2 shrink-0">
-						{subtasks.length > 0 && (
+						{subcards.length > 0 && (
 							<span className="text-xs text-[var(--text-muted)] font-mono font-medium">
-								{t("taskModal.subtasksProgress", {
+								{t("cardModal.subcardsProgress", {
 									completed: completedCount,
-									total: subtasks.length,
+									total: subcards.length,
 									percent: progressPercent,
 								})}
 							</span>
@@ -399,11 +399,11 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 				{/* Expanded Content */}
 				{isHierarchyOpen && (
 					<div className="space-y-4 pt-2 border-t border-[var(--border-color)]">
-						{/* Parent Task Area */}
+						{/* Parent Card Area */}
 						<div className="space-y-2">
 							<label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1">
 								<Link2 className="w-3.5 h-3.5 text-blue-400" />{" "}
-								{t("taskModal.parentTask")}
+								{t("cardModal.parentCard")}
 							</label>
 
 							{currentParentId ? (
@@ -412,13 +412,13 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 										<button
 											type="button"
 											onClick={() => {
-												if (parentTask && onOpenTask) {
-													onOpenTask(parentTask);
+												if (parentCard && onOpenCard) {
+													onOpenCard(parentCard);
 												}
 											}}
 											className="font-medium text-xs text-[var(--text-primary)] hover:text-blue-400 hover:underline transition-colors truncate text-left cursor-pointer flex-1"
 										>
-											{parentTask?.title || currentParentId}
+											{parentCard?.title || currentParentId}
 										</button>
 										<div className="flex items-center space-x-1 shrink-0">
 											<button
@@ -426,16 +426,16 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 												onClick={() => setIsChangingParentOpen((prev) => !prev)}
 												className="px-2 py-1 text-[11px] font-medium bg-[var(--modal-bg)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg transition-all cursor-pointer"
 											>
-												{t("taskModal.changeParent")}
+												{t("cardModal.changeParent")}
 											</button>
 											<button
 												type="button"
 												onClick={handleUnlinkParent}
 												className="px-2 py-1 text-[11px] font-medium text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border border-rose-500/20 rounded-lg transition-all cursor-pointer flex items-center space-x-1"
-												title={t("taskModal.unlinkParent")}
+												title={t("cardModal.unlinkParent")}
 											>
 												<Unlink className="w-3 h-3" />
-												<span>{t("taskModal.unlinkParent")}</span>
+												<span>{t("cardModal.unlinkParent")}</span>
 											</button>
 										</div>
 									</div>
@@ -453,7 +453,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 														handleSetParent(inputParentId);
 													}
 												}}
-												placeholder={t("taskModal.parentIdPlaceholder")}
+												placeholder={t("cardModal.parentIdPlaceholder")}
 												className="flex-1 text-xs py-1.5 px-2.5 bg-[var(--modal-bg)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-blue-500 font-mono"
 											/>
 											<button
@@ -462,7 +462,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 												disabled={!inputParentId.trim()}
 												className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg disabled:opacity-50 transition-all cursor-pointer shrink-0"
 											>
-												{t("taskModal.changeParent")}
+												{t("cardModal.changeParent")}
 											</button>
 											<button
 												type="button"
@@ -472,7 +472,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 												}}
 												className="px-2 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
 											>
-												{t("taskModal.cancel")}
+												{t("cardModal.cancel")}
 											</button>
 										</div>
 									)}
@@ -490,7 +490,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 												handleSetParent(inputParentId);
 											}
 										}}
-										placeholder={t("taskModal.parentIdPlaceholder")}
+										placeholder={t("cardModal.parentIdPlaceholder")}
 										className="flex-1 text-xs py-1.5 px-2.5 bg-[var(--modal-bg)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-blue-500 font-mono"
 									/>
 									<button
@@ -499,7 +499,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 										disabled={!inputParentId.trim()}
 										className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg disabled:opacity-50 transition-all cursor-pointer shrink-0"
 									>
-										{t("taskModal.link")}
+										{t("cardModal.link")}
 									</button>
 									<button
 										type="button"
@@ -509,7 +509,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 										}}
 										className="px-2 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
 									>
-										{t("taskModal.cancel")}
+										{t("cardModal.cancel")}
 									</button>
 								</div>
 							) : (
@@ -520,28 +520,28 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 										className="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium bg-[var(--bg-input)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-xl transition-all cursor-pointer"
 									>
 										<Plus className="w-3.5 h-3.5" />
-										<span>{t("taskModal.setParent") || "親タスクを設定"}</span>
+										<span>{t("cardModal.setParent") || "親カードを設定"}</span>
 									</button>
 								</div>
 							)}
 						</div>
 
-						{/* Subtasks Area (shown for root tasks) */}
+						{/* Subcards Area (shown for root cards) */}
 						{!currentParentId && (
 							<div className="space-y-2 pt-2 border-t border-[var(--border-color)]">
 								<div className="flex items-center justify-between">
 									<label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1">
 										<ListTree className="w-3.5 h-3.5 text-blue-500" />{" "}
-										{t("taskModal.subtasksLabel")}
+										{t("cardModal.subcardsLabel")}
 									</label>
 								</div>
 
 								{/* Progress Bar */}
-								{subtasks.length > 0 && (
+								{subcards.length > 0 && (
 									<div className="w-full bg-[var(--bg-input)] rounded-full h-1.5 overflow-hidden">
 										<div
 											className={`h-full transition-all duration-300 ${
-												completedCount === subtasks.length
+												completedCount === subcards.length
 													? "bg-emerald-500"
 													: "bg-blue-500"
 											}`}
@@ -550,26 +550,26 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 									</div>
 								)}
 
-								{/* Subtasks List */}
-								{subtasks.length > 0 && (
+								{/* Subcards List */}
+								{subcards.length > 0 && (
 									<DndContext
-										sensors={subtaskSensors}
+										sensors={subcardSensors}
 										collisionDetection={closestCenter}
-										onDragEnd={handleSubtaskDragEnd}
+										onDragEnd={handleSubcardDragEnd}
 									>
 										<SortableContext
-											items={subtasks.map((s) => s.id)}
+											items={subcards.map((s) => s.id)}
 											strategy={verticalListSortingStrategy}
 										>
 											<div className="space-y-1.5 pt-1">
-												{subtasks.map((sub) => (
-													<SortableSubtaskItem
+												{subcards.map((sub) => (
+													<SortableSubcardItem
 														key={sub.id}
 														sub={sub}
 														columns={columns}
-														onToggle={handleToggleSubtask}
-														onOpen={(s) => onOpenTask?.(s)}
-														onDelete={(s) => onSetSubtaskActionTarget(s)}
+														onToggle={handleToggleSubcard}
+														onOpen={(s) => onOpenCard?.(s)}
+														onDelete={(s) => onSetSubcardActionTarget(s)}
 													/>
 												))}
 											</div>
@@ -577,28 +577,28 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 									</DndContext>
 								)}
 
-								{/* Subtasks Actions & Forms */}
+								{/* Subcards Actions & Forms */}
 								<div className="pt-1">
-									{isAddingNewSubtask ? (
+									{isAddingNewSubcard ? (
 										<div className="flex items-center space-x-2 p-2 bg-[var(--bg-input)] border border-blue-500/30 rounded-xl">
 											<input
 												type="text"
 												autoFocus
-												value={newSubtaskInput}
-												onChange={(e) => setNewSubtaskInput(e.target.value)}
+												value={newSubcardInput}
+												onChange={(e) => setNewSubcardInput(e.target.value)}
 												onKeyDown={(e) => {
 													if (e.key === "Enter" && !e.nativeEvent.isComposing) {
 														e.preventDefault();
-														handleAddSubtask();
+														handleAddSubcard();
 													}
 												}}
-												placeholder={t("taskModal.subtaskPlaceholder")}
+												placeholder={t("cardModal.subcardPlaceholder")}
 												className="flex-1 px-3 py-1.5 text-xs bg-[var(--modal-bg)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-blue-500 font-medium"
 											/>
 											<button
 												type="button"
-												onClick={handleAddSubtask}
-												disabled={!newSubtaskInput.trim() || isCreatingSubtask}
+												onClick={handleAddSubcard}
+												disabled={!newSubcardInput.trim() || isCreatingSubcard}
 												className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg disabled:opacity-50 transition-all cursor-pointer flex items-center space-x-1 shrink-0"
 											>
 												<Plus className="w-3.5 h-3.5" />
@@ -607,12 +607,12 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 											<button
 												type="button"
 												onClick={() => {
-													setIsAddingNewSubtask(false);
-													setNewSubtaskInput("");
+													setIsAddingNewSubcard(false);
+													setNewSubcardInput("");
 												}}
 												className="px-2 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
 											>
-												{t("taskModal.cancel")}
+												{t("cardModal.cancel")}
 											</button>
 										</div>
 									) : isLinkingExistingOpen ? (
@@ -620,46 +620,46 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 											<input
 												type="text"
 												autoFocus
-												value={inputSubtaskId}
-												onChange={(e) => setInputSubtaskId(e.target.value)}
+												value={inputSubcardId}
+												onChange={(e) => setInputSubcardId(e.target.value)}
 												onKeyDown={(e) => {
 													if (e.key === "Enter" && !e.nativeEvent.isComposing) {
 														e.preventDefault();
-														handleAttachExistingTask(inputSubtaskId);
+														handleAttachExistingCard(inputSubcardId);
 													}
 												}}
-												placeholder={t("taskModal.subtaskIdPlaceholder")}
+												placeholder={t("cardModal.subcardIdPlaceholder")}
 												className="flex-1 text-xs py-1.5 px-2.5 bg-[var(--modal-bg)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-blue-500 font-mono"
 											/>
 											<button
 												type="button"
-												onClick={() => handleAttachExistingTask(inputSubtaskId)}
-												disabled={!inputSubtaskId.trim()}
+												onClick={() => handleAttachExistingCard(inputSubcardId)}
+												disabled={!inputSubcardId.trim()}
 												className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg disabled:opacity-50 transition-all cursor-pointer shrink-0"
 											>
-												{t("taskModal.link") || "紐付け"}
+												{t("cardModal.link") || "紐付け"}
 											</button>
 											<button
 												type="button"
 												onClick={() => {
 													setIsLinkingExistingOpen(false);
-													setInputSubtaskId("");
+													setInputSubcardId("");
 												}}
 												className="px-2 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
 											>
-												{t("taskModal.cancel")}
+												{t("cardModal.cancel")}
 											</button>
 										</div>
 									) : (
 										<div className="flex items-center space-x-2">
 											<button
 												type="button"
-												onClick={() => setIsAddingNewSubtask(true)}
+												onClick={() => setIsAddingNewSubcard(true)}
 												className="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium bg-[var(--bg-input)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-xl transition-all cursor-pointer"
 											>
 												<Plus className="w-3.5 h-3.5" />
 												<span>
-													{t("taskModal.addSubtask") || "サブタスクを追加"}
+													{t("cardModal.addSubcard") || "サブカードを追加"}
 												</span>
 											</button>
 
@@ -670,7 +670,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 											>
 												<Link2 className="w-3.5 h-3.5" />
 												<span>
-													{t("taskModal.addExistingSubtask") ||
+													{t("cardModal.addExistingSubcard") ||
 														"既存カードを紐付け"}
 												</span>
 											</button>
@@ -683,8 +683,8 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 				)}
 			</div>
 
-			{/* Subtask Action / Delete Confirmation Dialog */}
-			{subtaskActionTarget && (
+			{/* Subcard Action / Delete Confirmation Dialog */}
+			{subcardActionTarget && (
 				<div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
 					<div className="w-full max-w-md bg-[var(--modal-bg)] text-[var(--text-primary)] rounded-2xl border border-[var(--border-color)] shadow-2xl overflow-hidden p-5 space-y-4 animate-in zoom-in-95 duration-150">
 						<div className="flex items-center justify-between">
@@ -693,14 +693,14 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 									<ListTree className="w-5 h-5" />
 								</div>
 								<h3 className="text-base font-bold text-[var(--text-primary)]">
-									{t("taskModal.subtaskActionTitle")}
+									{t("cardModal.subcardActionTitle")}
 								</h3>
 							</div>
 							<button
 								type="button"
 								onClick={() => {
-									onSetSubtaskActionTarget(null);
-									setUnlinkSubtaskColumnId("");
+									onSetSubcardActionTarget(null);
+									setUnlinkSubcardColumnId("");
 								}}
 								className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] p-1 rounded-lg transition-colors cursor-pointer"
 							>
@@ -709,13 +709,13 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 						</div>
 
 						<p className="text-xs text-[var(--text-secondary)]">
-							{t("taskModal.subtaskActionDesc", {
-								title: subtaskActionTarget.title,
+							{t("cardModal.subcardActionDesc", {
+								title: subcardActionTarget.title,
 							})}
 						</p>
 
 						<div className="space-y-2 pt-1">
-							{needsColumnForSubtaskUnlink && columns.length > 0 ? (
+							{needsColumnForSubcardUnlink && columns.length > 0 ? (
 								<div className="w-full p-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] space-y-2.5">
 									<div className="flex items-start space-x-3">
 										<div className="p-2 rounded-lg bg-blue-500/10 text-blue-500 mt-0.5 shrink-0">
@@ -723,21 +723,21 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 										</div>
 										<div className="flex-1 min-w-0">
 											<div className="text-xs font-semibold text-[var(--text-primary)]">
-												{t("taskModal.unlinkSubtask")}
+												{t("cardModal.unlinkSubcard")}
 											</div>
 											<div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-												{t("taskModal.unlinkSelectColumnDesc")}
+												{t("cardModal.unlinkSelectColumnDesc")}
 											</div>
 										</div>
 									</div>
 									<div className="flex items-center space-x-2 pl-10">
 										<div className="relative flex-1 flex items-center">
 											<select
-												value={selectedSubtaskUnlinkColumnId}
+												value={selectedSubcardUnlinkColumnId}
 												onChange={(e) =>
-													setUnlinkSubtaskColumnId(e.target.value)
+													setUnlinkSubcardColumnId(e.target.value)
 												}
-												aria-label={t("taskModal.unlinkColumnLabel")}
+												aria-label={t("cardModal.unlinkColumnLabel")}
 												className="w-full py-1.5 pl-2.5 pr-7 text-xs bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:border-blue-500 appearance-none cursor-pointer font-medium"
 											>
 												{columns.map((col) => (
@@ -755,21 +755,21 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 										<button
 											type="button"
 											onClick={() =>
-												handleUnlinkSubtask(
-													subtaskActionTarget,
-													selectedSubtaskUnlinkColumnId,
+												handleUnlinkSubcard(
+													subcardActionTarget,
+													selectedSubcardUnlinkColumnId,
 												)
 											}
 											className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-all cursor-pointer shrink-0"
 										>
-											{t("taskModal.unlinkConfirmButton")}
+											{t("cardModal.unlinkConfirmButton")}
 										</button>
 									</div>
 								</div>
 							) : (
 								<button
 									type="button"
-									onClick={() => handleUnlinkSubtask(subtaskActionTarget)}
+									onClick={() => handleUnlinkSubcard(subcardActionTarget)}
 									className="w-full flex items-start space-x-3 p-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] hover:bg-[var(--bg-card)] hover:border-blue-500/50 transition-all text-left group/action cursor-pointer"
 								>
 									<div className="p-2 rounded-lg bg-blue-500/10 text-blue-500 group-hover/action:scale-105 transition-transform mt-0.5 shrink-0">
@@ -777,10 +777,10 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 									</div>
 									<div className="flex-1 min-w-0">
 										<div className="text-xs font-semibold text-[var(--text-primary)]">
-											{t("taskModal.unlinkSubtask")}
+											{t("cardModal.unlinkSubcard")}
 										</div>
 										<div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-											{t("taskModal.unlinkSubtaskDesc")}
+											{t("cardModal.unlinkSubcardDesc")}
 										</div>
 									</div>
 								</button>
@@ -788,7 +788,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 
 							<button
 								type="button"
-								onClick={() => handleConfirmDeleteSubtask(subtaskActionTarget)}
+								onClick={() => handleConfirmDeleteSubcard(subcardActionTarget)}
 								className="w-full flex items-start space-x-3 p-3 rounded-xl border border-rose-500/20 bg-rose-500/5 hover:bg-rose-500/10 hover:border-rose-500/40 transition-all text-left group/action cursor-pointer"
 							>
 								<div className="p-2 rounded-lg bg-rose-500/10 text-rose-500 group-hover/action:scale-105 transition-transform mt-0.5 shrink-0">
@@ -796,10 +796,10 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 								</div>
 								<div className="flex-1 min-w-0">
 									<div className="text-xs font-semibold text-rose-500">
-										{t("taskModal.deleteSubtaskCompletely")}
+										{t("cardModal.deleteSubcardCompletely")}
 									</div>
 									<div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-										{t("taskModal.deleteSubtaskCompletelyDesc")}
+										{t("cardModal.deleteSubcardCompletelyDesc")}
 									</div>
 								</div>
 							</button>
@@ -809,12 +809,12 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 							<button
 								type="button"
 								onClick={() => {
-									onSetSubtaskActionTarget(null);
-									setUnlinkSubtaskColumnId("");
+									onSetSubcardActionTarget(null);
+									setUnlinkSubcardColumnId("");
 								}}
 								className="px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-input)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl transition-all cursor-pointer"
 							>
-								{t("taskModal.cancel")}
+								{t("cardModal.cancel")}
 							</button>
 						</div>
 					</div>
@@ -831,7 +831,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 									<Unlink className="w-5 h-5" />
 								</div>
 								<h3 className="text-base font-bold text-[var(--text-primary)]">
-									{t("taskModal.unlinkParent")}
+									{t("cardModal.unlinkParent")}
 								</h3>
 							</div>
 							<button
@@ -848,14 +848,14 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 
 						<p className="text-xs text-[var(--text-secondary)]">
 							{needsColumnForParentUnlink
-								? t("taskModal.unlinkSelectColumnDesc")
-								: t("taskModal.unlinkParentConfirm")}
+								? t("cardModal.unlinkSelectColumnDesc")
+								: t("cardModal.unlinkParentConfirm")}
 						</p>
 
 						{needsColumnForParentUnlink && columns.length > 0 && (
 							<div className="space-y-1.5">
 								<label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-									{t("taskModal.unlinkColumnLabel")}
+									{t("cardModal.unlinkColumnLabel")}
 								</label>
 								<div className="relative flex items-center">
 									<select
@@ -887,7 +887,7 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 								}}
 								className="px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-input)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl transition-all cursor-pointer"
 							>
-								{t("taskModal.cancel")}
+								{t("cardModal.cancel")}
 							</button>
 							<button
 								type="button"
@@ -895,8 +895,8 @@ export const TaskHierarchySection: React.FC<TaskHierarchySectionProps> = ({
 								className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-xl transition-all cursor-pointer"
 							>
 								{needsColumnForParentUnlink
-									? t("taskModal.unlinkConfirmButton")
-									: t("taskModal.unlinkParent")}
+									? t("cardModal.unlinkConfirmButton")
+									: t("cardModal.unlinkParent")}
 							</button>
 						</div>
 					</div>

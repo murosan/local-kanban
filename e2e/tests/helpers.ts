@@ -26,7 +26,7 @@ export interface ApiBoardConfig {
 	language?: string;
 }
 
-export interface ApiTask {
+export interface ApiCard {
 	id: string;
 	title: string;
 	column_id: string;
@@ -34,7 +34,7 @@ export interface ApiTask {
 	tags?: string[];
 	content?: string;
 	custom_fields?: unknown[];
-	subtasks?: { id: string; completed: boolean }[];
+	subcards?: { id: string; completed: boolean }[];
 }
 
 export async function getBoardConfig(page: Page): Promise<ApiBoardConfig> {
@@ -52,42 +52,42 @@ export async function saveBoardConfig(
 	return (await res.json()) as ApiBoardConfig;
 }
 
-export async function createTaskViaApi(
+export async function createCardViaApi(
 	page: Page,
-	payload: Partial<ApiTask> & { title: string },
-): Promise<ApiTask> {
-	const res = await page.request.post("/api/tasks", {
+	payload: Partial<ApiCard> & { title: string },
+): Promise<ApiCard> {
+	const res = await page.request.post("/api/cards", {
 		data: {
 			column_id: "col-todo",
 			...payload,
 		},
 	});
 	expect(res.ok()).toBeTruthy();
-	return (await res.json()) as ApiTask;
+	return (await res.json()) as ApiCard;
 }
 
-export async function deleteTaskViaApi(
+export async function deleteCardViaApi(
 	page: Page,
-	taskId: string,
+	cardId: string,
 ): Promise<void> {
-	await page.request.delete(`/api/tasks/${encodeURIComponent(taskId)}`);
+	await page.request.delete(`/api/cards/${encodeURIComponent(cardId)}`);
 }
 
-export async function cleanupTasks(
+export async function cleanupCards(
 	page: Page,
-	taskIds: string[],
+	cardIds: string[],
 ): Promise<void> {
-	for (const id of taskIds) {
-		await deleteTaskViaApi(page, id);
+	for (const id of cardIds) {
+		await deleteCardViaApi(page, id);
 	}
 }
 
-export async function waitForTaskSaved(page: Page): Promise<void> {
+export async function waitForCardSaved(page: Page): Promise<void> {
 	const saveButton = page.getByTitle("クリックで手動即時保存");
 	await expect(saveButton).toContainText("保存済み");
 }
 
-export async function manualSaveTask(page: Page): Promise<void> {
+export async function manualSaveCard(page: Page): Promise<void> {
 	const saveButton = page.getByTitle("クリックで手動即時保存");
 	await saveButton.click();
 	await expect(saveButton).toContainText("保存済み");
@@ -110,7 +110,7 @@ export function getColumnByName(page: Page, columnName: string) {
 }
 
 /**
- * Returns the locator for a task card by its title.
+ * Returns the locator for a card by its title.
  */
 export function getCardByTitle(page: Page, title: string) {
 	return page

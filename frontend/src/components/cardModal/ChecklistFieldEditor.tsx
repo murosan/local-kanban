@@ -25,7 +25,7 @@ import {
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/useI18n";
-import type { ChecklistItem, CustomFieldValue } from "../../types/task";
+import type { ChecklistItem, CustomFieldValue } from "../../types/card";
 import { normalizeChecklistItems } from "../../utils/checklistField";
 import {
 	moveItemByOffset,
@@ -86,7 +86,7 @@ const SortableChecklistItem: React.FC<SortableChecklistItemProps> = ({
 
 	const itemDisplayName =
 		item.text.trim() ||
-		t("taskModal.checklistItemFallbackName", { index: index + 1 });
+		t("cardModal.checklistItemFallbackName", { index: index + 1 });
 
 	return (
 		<div
@@ -116,10 +116,10 @@ const SortableChecklistItem: React.FC<SortableChecklistItemProps> = ({
 					{...(isReorderable ? attributes : undefined)}
 					{...(isReorderable ? listeners : undefined)}
 					className="drag-handle nested-drag-handle cursor-grab active:cursor-grabbing text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-input)] focus-visible:bg-[var(--bg-input)] disabled:opacity-30 disabled:cursor-not-allowed p-0.5 rounded transition-colors shrink-0"
-					aria-label={t("taskModal.dragToReorderChecklistItem", {
+					aria-label={t("cardModal.dragToReorderChecklistItem", {
 						name: itemDisplayName,
 					})}
-					title={t("taskModal.dragToReorderChecklistItem", {
+					title={t("cardModal.dragToReorderChecklistItem", {
 						name: itemDisplayName,
 					})}
 				>
@@ -154,10 +154,10 @@ const SortableChecklistItem: React.FC<SortableChecklistItemProps> = ({
 							disabled={index === 0}
 							onClick={() => onMove(index, "up")}
 							className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-input)] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
-							aria-label={t("taskModal.moveChecklistItemUp", {
+							aria-label={t("cardModal.moveChecklistItemUp", {
 								name: itemDisplayName,
 							})}
-							title={t("taskModal.moveChecklistItemUp", {
+							title={t("cardModal.moveChecklistItemUp", {
 								name: itemDisplayName,
 							})}
 						>
@@ -169,10 +169,10 @@ const SortableChecklistItem: React.FC<SortableChecklistItemProps> = ({
 							disabled={index === total - 1}
 							onClick={() => onMove(index, "down")}
 							className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-input)] disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
-							aria-label={t("taskModal.moveChecklistItemDown", {
+							aria-label={t("cardModal.moveChecklistItemDown", {
 								name: itemDisplayName,
 							})}
-							title={t("taskModal.moveChecklistItemDown", {
+							title={t("cardModal.moveChecklistItemDown", {
 								name: itemDisplayName,
 							})}
 						>
@@ -184,8 +184,8 @@ const SortableChecklistItem: React.FC<SortableChecklistItemProps> = ({
 					type="button"
 					onClick={() => onRemove(item.id)}
 					className="p-1 text-[var(--text-muted)] hover:text-rose-500 rounded transition-colors shrink-0 opacity-80 hover:opacity-100 cursor-pointer"
-					aria-label={t("taskModal.removeChecklistItem")}
-					title={t("taskModal.removeChecklistItem")}
+					aria-label={t("cardModal.removeChecklistItem")}
+					title={t("cardModal.removeChecklistItem")}
 				>
 					<X className="w-3.5 h-3.5" aria-hidden="true" />
 				</button>
@@ -293,7 +293,7 @@ export const ChecklistFieldEditor: React.FC<ChecklistFieldEditorProps> = ({
 
 	const getItemDisplayName = (item: ChecklistItem, index: number) =>
 		item.text.trim() ||
-		t("taskModal.checklistItemFallbackName", { index: index + 1 });
+		t("cardModal.checklistItemFallbackName", { index: index + 1 });
 
 	const handleMoveItem = (index: number, direction: "up" | "down") => {
 		const delta = direction === "up" ? -1 : 1;
@@ -304,7 +304,7 @@ export const ChecklistFieldEditor: React.FC<ChecklistFieldEditorProps> = ({
 		const movedItem = reordered[targetIndex];
 		onReorderItems(reordered);
 		announce(
-			t("taskModal.checklistItemMovedAnnouncement", {
+			t("cardModal.checklistItemMovedAnnouncement", {
 				name: getItemDisplayName(movedItem, targetIndex),
 				position: targetIndex + 1,
 				total: reordered.length,
@@ -354,7 +354,7 @@ export const ChecklistFieldEditor: React.FC<ChecklistFieldEditorProps> = ({
 		if (newIndex !== -1) {
 			const movedItem = reordered[newIndex];
 			announce(
-				t("taskModal.checklistItemMovedAnnouncement", {
+				t("cardModal.checklistItemMovedAnnouncement", {
 					name: getItemDisplayName(movedItem, newIndex),
 					position: newIndex + 1,
 					total: reordered.length,
@@ -379,7 +379,7 @@ export const ChecklistFieldEditor: React.FC<ChecklistFieldEditorProps> = ({
 		if (activeIndex !== -1) {
 			const activeItem = items[activeIndex];
 			announce(
-				t("taskModal.checklistItemMoveCancelled", {
+				t("cardModal.checklistItemMoveCancelled", {
 					name: getItemDisplayName(activeItem, activeIndex),
 				}),
 			);
@@ -403,10 +403,10 @@ export const ChecklistFieldEditor: React.FC<ChecklistFieldEditorProps> = ({
 			<div className="flex items-center justify-between text-xs">
 				<span className="font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
 					<CheckSquare className="w-3.5 h-3.5 text-blue-500" />
-					<span>{t("taskModal.checklistProgress")}</span>
+					<span>{t("cardModal.checklistProgress")}</span>
 				</span>
 				<span className="font-bold text-[11px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
-					{t("taskModal.checklistCompleted", {
+					{t("cardModal.checklistCompleted", {
 						completed: completedCount,
 						total: totalCount,
 					}) || `${completedCount}/${totalCount} 完了`}{" "}
@@ -458,7 +458,7 @@ export const ChecklistFieldEditor: React.FC<ChecklistFieldEditorProps> = ({
 					</DndContext>
 				) : (
 					<p className="text-xs text-[var(--text-muted)] italic py-1 text-center">
-						{t("taskModal.noChecklistItems") || "チェック項目がありません"}
+						{t("cardModal.noChecklistItems") || "チェック項目がありません"}
 					</p>
 				)}
 			</div>
@@ -475,7 +475,7 @@ export const ChecklistFieldEditor: React.FC<ChecklistFieldEditorProps> = ({
 							handleSubmitItem();
 						}
 					}}
-					placeholder={t("taskModal.itemPlaceholder") || "新しい項目を入力..."}
+					placeholder={t("cardModal.itemPlaceholder") || "新しい項目を入力..."}
 					className="flex-1 px-2.5 py-1 text-xs bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:border-blue-500"
 				/>
 				<button
@@ -484,7 +484,7 @@ export const ChecklistFieldEditor: React.FC<ChecklistFieldEditorProps> = ({
 					disabled={!inputText.trim()}
 					className="px-3 py-1 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg shrink-0 disabled:opacity-50 transition-colors"
 				>
-					{t("taskModal.addChecklistItem") || "追加"}
+					{t("cardModal.addChecklistItem") || "追加"}
 				</button>
 			</div>
 		</div>

@@ -1,20 +1,20 @@
 import { expect, test } from "@playwright/test";
 import {
-	cleanupTasks,
-	createTaskViaApi,
+	cleanupCards,
+	createCardViaApi,
 	getCardByTitle,
 	getColumnByName,
 } from "./helpers";
 
 test.describe("カンバンボード基本表示・検索・ヘッダー操作", () => {
-	const createdTaskIds: string[] = [];
+	const createdCardIds: string[] = [];
 
 	test.afterEach(async ({ page }) => {
-		await cleanupTasks(page, createdTaskIds);
-		createdTaskIds.length = 0;
+		await cleanupCards(page, createdCardIds);
+		createdCardIds.length = 0;
 	});
 
-	test("初期ボード・デフォルトカラム・サンプルタスクが表示される", async ({
+	test("初期ボード・デフォルトカラム・サンプルカードが表示される", async ({
 		page,
 	}) => {
 		await page.goto("/");
@@ -38,7 +38,7 @@ test.describe("カンバンボード基本表示・検索・ヘッダー操作",
 		await expect(page.getByText("Docker Compose 構成の定義")).toBeVisible();
 	});
 
-	test("検索バーでタイトル・タグ・本文・カスタムフィールド・サブタスクを絞り込みできる", async ({
+	test("検索バーでタイトル・タグ・本文・カスタムフィールド・サブカードを絞り込みできる", async ({
 		page,
 	}) => {
 		const uid = Date.now();
@@ -49,7 +49,7 @@ test.describe("カンバンボード基本表示・検索・ヘッダー操作",
 		const uniqueCfVal = `cfkeyword${uid}`;
 		const uniqueSubTitle = `subkeyword${uid}`;
 
-		const target = await createTaskViaApi(page, {
+		const target = await createCardViaApi(page, {
 			title: targetTitle,
 			column_id: "col-todo",
 			tags: [uniqueTag],
@@ -64,20 +64,20 @@ test.describe("カンバンボード基本表示・検索・ヘッダー操作",
 				},
 			],
 		});
-		createdTaskIds.push(target.id);
+		createdCardIds.push(target.id);
 
-		const sub = await createTaskViaApi(page, {
+		const sub = await createCardViaApi(page, {
 			title: uniqueSubTitle,
 			parent_id: target.id,
 			column_id: "",
 		});
-		createdTaskIds.push(sub.id);
+		createdCardIds.push(sub.id);
 
-		const other = await createTaskViaApi(page, {
+		const other = await createCardViaApi(page, {
 			title: otherTitle,
 			column_id: "col-todo",
 		});
-		createdTaskIds.push(other.id);
+		createdCardIds.push(other.id);
 
 		await page.goto("/");
 		await expect(getCardByTitle(page, targetTitle)).toBeVisible();
@@ -107,7 +107,7 @@ test.describe("カンバンボード基本表示・検索・ヘッダー操作",
 		await expect(getCardByTitle(page, targetTitle)).toBeVisible();
 		await expect(getCardByTitle(page, otherTitle)).toBeHidden();
 
-		// 5. サブタスクタイトルで親カードがヒットする
+		// 5. サブカードタイトルで親カードがヒットする
 		await searchInput.fill(uniqueSubTitle);
 		await expect(getCardByTitle(page, targetTitle)).toBeVisible();
 		await expect(getCardByTitle(page, otherTitle)).toBeHidden();
@@ -151,17 +151,17 @@ test.describe("カンバンボード基本表示・検索・ヘッダー操作",
 		page,
 	}) => {
 		const uid = Date.now();
-		const externalTitle = `外部API作成タスク ${uid}`;
+		const externalTitle = `外部API作成カード ${uid}`;
 
 		await page.goto("/");
 		await expect(getCardByTitle(page, externalTitle)).toBeHidden();
 
-		// ページを開いた状態でバックエンドAPI経由でタスク作成
-		const created = await createTaskViaApi(page, {
+		// ページを開いた状態でバックエンドAPI経由でカード作成
+		const created = await createCardViaApi(page, {
 			title: externalTitle,
 			column_id: "col-review",
 		});
-		createdTaskIds.push(created.id);
+		createdCardIds.push(created.id);
 
 		// 同期ボタンをクリックしてボードに反映されることを確認
 		await page.getByTitle("同期").click();

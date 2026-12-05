@@ -64,7 +64,7 @@ Usage:
 
 Commands:
   start           Start the LocalKanban Web UI and REST API server
-  add <title>     Add a new task directly from the CLI
+  add <title>     Add a new card directly from the CLI
   mcp             Run MCP (Model Context Protocol) server in STDIO mode
   version         Show version information
   help            Show this help message
@@ -72,36 +72,36 @@ Commands:
 Options for 'start':
   --host <addr>      Host address to listen on (default: 127.0.0.1 or $HOST)
   --port <port>      Port number to listen on (default: 3737 or $PORT)
-  --tasks-dir <dir>  Path to tasks directory (default: ./tasks or $TASKS_DIR)
+  --cards-dir <dir>  Path to cards directory (default: ./cards or $CARDS_DIR)
 
 Options for 'add':
   --status <col>     Target status column ID (default: col-todo)
   --tags <tag,tag>   Comma-separated list of tags
-  --desc <content>   Markdown content / description for the task
-  --tasks-dir <dir>  Path to tasks directory (default: ./tasks or $TASKS_DIR)
+  --desc <content>   Markdown content / description for the card
+  --cards-dir <dir>  Path to cards directory (default: ./cards or $CARDS_DIR)
 
 Options for 'mcp':
-  --tasks-dir <dir>  Path to tasks directory (default: ./tasks or $TASKS_DIR)
+  --cards-dir <dir>  Path to cards directory (default: ./cards or $CARDS_DIR)
 `, version)
 }
 
-func getDefaultTasksDir() string {
-	if dir := os.Getenv("TASKS_DIR"); dir != "" {
+func getDefaultCardsDir() string {
+	if dir := os.Getenv("CARDS_DIR"); dir != "" {
 		return dir
 	}
-	return "./tasks"
+	return "./cards"
 }
 
 func initStoreWithCache(
-	tasksDir string,
+	cardsDir string,
 	logCacheWarning bool,
 ) (*markdown.Store, *cache.SQLiteCache, func()) {
-	store, err := markdown.NewStore(tasksDir)
+	store, err := markdown.NewStore(cardsDir)
 	if err != nil {
 		log.Fatalf("Failed to initialize store: %v", err)
 	}
 
-	dbPath := filepath.Join(tasksDir, ".local_cache.db")
+	dbPath := filepath.Join(cardsDir, ".local_cache.db")
 	sqliteCache, err := cache.NewSQLiteCache(dbPath)
 	if err != nil {
 		if logCacheWarning {
@@ -129,20 +129,20 @@ func runStart(args []string) {
 
 	host := fs.String("host", defaultHost, "Host address to listen on")
 	port := fs.String("port", defaultPort, "Port number to listen on")
-	tasksDir := fs.String(
-		"tasks-dir",
-		getDefaultTasksDir(),
-		"Directory to store task markdown files",
+	cardsDir := fs.String(
+		"cards-dir",
+		getDefaultCardsDir(),
+		"Directory to store card markdown files",
 	)
 
 	_ = fs.Parse(args)
 
-	store, sqliteCache, cleanup := initStoreWithCache(*tasksDir, true)
+	store, sqliteCache, cleanup := initStoreWithCache(*cardsDir, true)
 	defer cleanup()
 
-	tasks, err := store.GetAllTasks()
-	if err == nil && len(tasks) == 0 {
-		createSampleTasks(store)
+	cards, err := store.GetAllCards()
+	if err == nil && len(cards) == 0 {
+		createSampleCards(store)
 	}
 
 	if sqliteCache != nil {
@@ -171,10 +171,10 @@ func runStart(args []string) {
 	})
 
 	addr := fmt.Sprintf("%s:%s", *host, *port)
-	cleanDir := filepath.Clean(*tasksDir)
+	cleanDir := filepath.Clean(*cardsDir)
 	cleanAddr := strings.ReplaceAll(strings.ReplaceAll(addr, "\n", ""), "\r", "")
 	log.Printf(
-		"LocalKanban Server running on http://%s (TASKS_DIR=%s)",
+		"LocalKanban Server running on http://%s (CARDS_DIR=%s)",
 		cleanAddr,
 		cleanDir,
 	) // #nosec G706 -- CLI startup configuration log
@@ -196,7 +196,7 @@ func runAdd(args []string) {
 	if len(args) == 0 {
 		fmt.Fprintf(
 			os.Stderr,
-			"Error: Task title required.\nExample: localkanban add \"Fix bug\" --tags \"backend,bug\"\n",
+			"Error: Card title required.\nExample: localkanban add \"Fix bug\" --tags \"backend,bug\"\n",
 		)
 		os.Exit(1)
 	}
@@ -205,11 +205,11 @@ func runAdd(args []string) {
 
 	status := fs.String("status", "col-todo", "Status column ID")
 	tagsStr := fs.String("tags", "", "Comma separated tags")
-	desc := fs.String("desc", "", "Task description")
-	tasksDir := fs.String(
-		"tasks-dir",
-		getDefaultTasksDir(),
-		"Directory to store task markdown files",
+	desc := fs.String("desc", "", "Card description")
+	cardsDir := fs.String(
+		"cards-dir",
+		getDefaultCardsDir(),
+		"Directory to store card markdown files",
 	)
 
 	var titleParts []string
@@ -228,26 +228,26 @@ func runAdd(args []string) {
 
 	title := strings.Join(titleParts, " ")
 	if strings.TrimSpace(title) == "" {
-		fmt.Fprintf(os.Stderr, "Error: Task title cannot be empty.\n")
+		fmt.Fprintf(os.Stderr, "Error: Card title cannot be empty.\n")
 		os.Exit(1)
 	}
 
-	store, _, cleanup := initStoreWithCache(*tasksDir, false)
+	store, _, cleanup := initStoreWithCache(*cardsDir, false)
 	defer cleanup()
 
-	allTasks, _ := store.GetAllTasks()
-	var colTasks []*model.Task
-	for _, t := range allTasks {
+	allCards, _ := store.GetAllCards()
+	var colCards []*model.Card
+	for _, t := range allCards {
 		if t.ColumnID == *status {
-			colTasks = append(colTasks, t)
+			colCards = append(colCards, t)
 		}
 	}
 
 	var rank string
-	if len(colTasks) == 0 {
+	if len(colCards) == 0 {
 		rank = lexorank.Between("", "")
 	} else {
-		lastRank := colTasks[len(colTasks)-1].Rank
+		lastRank := colCards[len(colCards)-1].Rank
 		rank = lexorank.Between(lastRank, "")
 	}
 
@@ -261,7 +261,7 @@ func runAdd(args []string) {
 		}
 	}
 
-	task := &model.Task{
+	card := &model.Card{
 		Title:    title,
 		ColumnID: *status,
 		Rank:     rank,
@@ -269,28 +269,28 @@ func runAdd(args []string) {
 		Content:  *desc,
 	}
 
-	if err := store.SaveTask(task); err != nil {
-		log.Fatalf("Failed to save task: %v", err)
+	if err := store.SaveCard(card); err != nil {
+		log.Fatalf("Failed to save card: %v", err)
 	}
 
-	fmt.Printf("Task created successfully!\n")
-	fmt.Printf("ID:       %s\n", task.ID)
-	fmt.Printf("Title:    %s\n", task.Title)
-	fmt.Printf("Status:   %s\n", task.ColumnID)
-	fmt.Printf("File:     %s\n", task.FilePath)
+	fmt.Printf("Card created successfully!\n")
+	fmt.Printf("ID:       %s\n", card.ID)
+	fmt.Printf("Title:    %s\n", card.Title)
+	fmt.Printf("Status:   %s\n", card.ColumnID)
+	fmt.Printf("File:     %s\n", card.FilePath)
 }
 
 func runMCP(args []string) {
 	fs := flag.NewFlagSet("mcp", flag.ExitOnError)
 
-	tasksDir := fs.String(
-		"tasks-dir",
-		getDefaultTasksDir(),
-		"Directory to store task markdown files",
+	cardsDir := fs.String(
+		"cards-dir",
+		getDefaultCardsDir(),
+		"Directory to store card markdown files",
 	)
 	_ = fs.Parse(args)
 
-	store, sqliteCache, cleanup := initStoreWithCache(*tasksDir, false)
+	store, sqliteCache, cleanup := initStoreWithCache(*cardsDir, false)
 	defer cleanup()
 
 	if sqliteCache != nil {
@@ -309,8 +309,8 @@ func runMCP(args []string) {
 	}
 }
 
-func createSampleTasks(store *markdown.Store) {
-	samples := []*model.Task{
+func createSampleCards(store *markdown.Store) {
+	samples := []*model.Card{
 		{
 			Title:    "LocalKanban Phase 1プロトタイプ動作確認",
 			ColumnID: "col-todo",
@@ -335,6 +335,6 @@ func createSampleTasks(store *markdown.Store) {
 	}
 
 	for _, sample := range samples {
-		_ = store.SaveTask(sample)
+		_ = store.SaveCard(sample)
 	}
 }

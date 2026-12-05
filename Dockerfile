@@ -49,8 +49,8 @@ EXPOSE 3737
 
 ENV PORT=3737
 ENV HOST=0.0.0.0
-ENV TASKS_DIR=/app/tasks
+ENV CARDS_DIR=/app/cards
 
-VOLUME ["/app/tasks"]
+VOLUME ["/app/cards"]
 
 CMD ["/app/localkanban", "start"]

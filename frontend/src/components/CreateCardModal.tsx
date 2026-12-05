@@ -2,21 +2,21 @@ import { Columns, Plus, X } from "lucide-react";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/useI18n";
-import type { Column } from "../types/task";
+import type { Column } from "../types/card";
 import {
 	getActiveColumns,
 	getDefaultActiveColumnId,
 } from "../utils/columnSettings";
 
-interface CreateTaskModalProps {
+interface CreateCardModalProps {
 	isOpen: boolean;
 	columns: Column[];
 	initialColumnId?: string;
 	onClose: () => void;
-	onSave: (taskData: { title: string; column_id: string }) => Promise<void>;
+	onSave: (cardData: { title: string; column_id: string }) => Promise<void>;
 }
 
-export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
+export const CreateCardModal: React.FC<CreateCardModalProps> = ({
 	isOpen,
 	columns = [],
 	initialColumnId = "",
@@ -72,7 +72,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
 				column_id: columnId || getDefaultActiveColumnId(columns),
 			});
 		} catch (err) {
-			console.error("Failed to create task:", err);
+			console.error("Failed to create card:", err);
 			setIsSubmitting(false);
 		}
 	};
@@ -117,7 +117,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
 					{/* Title Input */}
 					<div className="space-y-1.5">
 						<label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
-							{t("taskModal.titleLabel") || "タイトル"}
+							{t("cardModal.titleLabel") || "タイトル"}
 						</label>
 						<input
 							ref={inputRef}
@@ -166,7 +166,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
 							onClick={onClose}
 							className="px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-input)] border border-[var(--border-color)] rounded-xl transition-all active:scale-95"
 						>
-							{t("taskModal.cancel") || "キャンセル"}
+							{t("cardModal.cancel") || "キャンセル"}
 						</button>
 						<button
 							type="submit"

@@ -20,31 +20,31 @@ type Server struct {
 	searchEngine *search.Engine
 }
 
-type GetTasksInput struct {
-	Status          string `json:"status,omitempty"           jsonschema:"Filter tasks by column status ID (e.g. col-todo, col-in-progress, col-done)"`
-	Tag             string `json:"tag,omitempty"              jsonschema:"Filter tasks by tag"`
-	ParentID        string `json:"parent_id,omitempty"        jsonschema:"Filter tasks by parent task ID"`
-	IncludeSubtasks bool   `json:"include_subtasks,omitempty" jsonschema:"Whether to include subtasks when parent_id is empty (default false)"`
-	Limit           int    `json:"limit,omitempty"            jsonschema:"Maximum number of tasks to return"`
+type GetCardsInput struct {
+	Status          string `json:"status,omitempty"           jsonschema:"Filter cards by column status ID (e.g. col-todo, col-in-progress, col-done)"`
+	Tag             string `json:"tag,omitempty"              jsonschema:"Filter cards by tag"`
+	ParentID        string `json:"parent_id,omitempty"        jsonschema:"Filter cards by parent card ID"`
+	IncludeSubcards bool   `json:"include_subcards,omitempty" jsonschema:"Whether to include subcards when parent_id is empty (default false)"`
+	Limit           int    `json:"limit,omitempty"            jsonschema:"Maximum number of cards to return"`
 }
 
-type CreateTaskInput struct {
-	Title       string   `json:"title"                 jsonschema:"Task title"`
-	Description string   `json:"description,omitempty" jsonschema:"Task markdown description"`
-	Status      string   `json:"status,omitempty"      jsonschema:"Status column ID (required for root tasks; optional for subtasks, empty by default)"`
-	ParentID    string   `json:"parent_id,omitempty"   jsonschema:"Optional parent task ID to create as a subtask"`
+type CreateCardInput struct {
+	Title       string   `json:"title"                 jsonschema:"Card title"`
+	Description string   `json:"description,omitempty" jsonschema:"Card markdown description"`
+	Status      string   `json:"status,omitempty"      jsonschema:"Status column ID (required for root cards; optional for subcards, empty by default)"`
+	ParentID    string   `json:"parent_id,omitempty"   jsonschema:"Optional parent card ID to create as a subcard"`
 	Tags        []string `json:"tags,omitempty"        jsonschema:"Tags list"`
 }
 
-type UpdateTaskStatusInput struct {
-	TaskID     string `json:"task_id"               jsonschema:"Task ID to update"`
+type UpdateCardStatusInput struct {
+	CardID     string `json:"card_id"               jsonschema:"Card ID to update"`
 	NewStatus  string `json:"new_status"            jsonschema:"New status column ID"`
 	TargetRank string `json:"target_rank,omitempty" jsonschema:"Optional target LexoRank string"`
 }
 
-type UpdateTaskInput struct {
-	TaskID       string                   `json:"task_id"                 jsonschema:"Task ID to update"`
-	ParentID     *string                  `json:"parent_id,omitempty"     jsonschema:"Optional new parent task ID"`
+type UpdateCardInput struct {
+	CardID       string                   `json:"card_id"                 jsonschema:"Card ID to update"`
+	ParentID     *string                  `json:"parent_id,omitempty"     jsonschema:"Optional new parent card ID"`
 	Title        string                   `json:"title,omitempty"         jsonschema:"Optional new title"`
 	Description  string                   `json:"description,omitempty"   jsonschema:"Optional new markdown content/description"`
 	Status       string                   `json:"status,omitempty"        jsonschema:"Optional new status column ID"`
@@ -53,16 +53,16 @@ type UpdateTaskInput struct {
 	CustomFields []model.CustomFieldValue `json:"custom_fields,omitempty" jsonschema:"Optional custom field values"`
 }
 
-type SearchTasksInput struct {
+type SearchCardsInput struct {
 	Query string `json:"query" jsonschema:"Search query keyword"`
 }
 
-type GetTasksOutput struct {
-	Tasks []*model.Task `json:"tasks" jsonschema:"List of tasks"`
+type GetCardsOutput struct {
+	Cards []*model.Card `json:"cards" jsonschema:"List of cards"`
 }
 
-type SearchTasksOutput struct {
-	Tasks []*model.Task `json:"tasks" jsonschema:"List of tasks matching query"`
+type SearchCardsOutput struct {
+	Cards []*model.Card `json:"cards" jsonschema:"List of cards matching query"`
 }
 
 func NewMCPServer(store *markdown.Store, searchEngine *search.Engine) (*Server, error) {
@@ -83,11 +83,11 @@ func NewMCPServer(store *markdown.Store, searchEngine *search.Engine) (*Server, 
 }
 
 func (s *Server) registerTools() {
-	// 1. get_tasks
+	// 1. get_cards
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
-		Name:        "get_tasks",
-		Description: "Get list of tasks from active (non-archived) columns with optional filtering by status and tag.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, input GetTasksInput) (*mcp.CallToolResult, *GetTasksOutput, error) {
+		Name:        "get_cards",
+		Description: "Get list of cards from active (non-archived) columns with optional filtering by status and tag.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, input GetCardsInput) (*mcp.CallToolResult, *GetCardsOutput, error) {
 		activeIDs, err := s.store.GetActiveColumnIDs()
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to fetch active columns: %w", err)
@@ -98,35 +98,35 @@ func (s *Server) registerTools() {
 			activeMap[id] = true
 		}
 
-		var tasks []*model.Task
+		var cards []*model.Card
 		if input.ParentID != "" {
-			tasks, err = s.store.GetSubtasksByParentID(input.ParentID)
+			cards, err = s.store.GetSubcardsByParentID(input.ParentID)
 			if err != nil {
-				return nil, nil, fmt.Errorf("failed to fetch subtasks: %w", err)
+				return nil, nil, fmt.Errorf("failed to fetch subcards: %w", err)
 			}
 		} else if input.Status != "" {
 			if activeMap[input.Status] {
-				tasks, err = s.store.GetActiveTasksByColumnID(input.Status)
+				cards, err = s.store.GetActiveCardsByColumnID(input.Status)
 				if err != nil {
-					return nil, nil, fmt.Errorf("failed to fetch tasks: %w", err)
+					return nil, nil, fmt.Errorf("failed to fetch cards: %w", err)
 				}
 			}
 		} else {
-			tasks, err = s.store.GetActiveTasks()
+			cards, err = s.store.GetActiveCards()
 			if err != nil {
-				return nil, nil, fmt.Errorf("failed to fetch tasks: %w", err)
+				return nil, nil, fmt.Errorf("failed to fetch cards: %w", err)
 			}
-			if input.IncludeSubtasks {
-				seen := make(map[string]bool, len(tasks))
-				for _, t := range tasks {
+			if input.IncludeSubcards {
+				seen := make(map[string]bool, len(cards))
+				for _, t := range cards {
 					seen[t.ID] = true
 				}
-				activeParents := tasks
+				activeParents := cards
 				for _, t := range activeParents {
-					if subs, subErr := s.store.GetSubtasksByParentID(t.ID); subErr == nil {
+					if subs, subErr := s.store.GetSubcardsByParentID(t.ID); subErr == nil {
 						for _, sub := range subs {
 							if !seen[sub.ID] {
-								tasks = append(tasks, sub)
+								cards = append(cards, sub)
 								seen[sub.ID] = true
 							}
 						}
@@ -135,9 +135,9 @@ func (s *Server) registerTools() {
 			}
 		}
 
-		filtered := make([]*model.Task, 0, len(tasks))
-		for _, t := range tasks {
-			if input.ParentID == "" && !input.IncludeSubtasks && t.ParentID != "" {
+		filtered := make([]*model.Card, 0, len(cards))
+		for _, t := range cards {
+			if input.ParentID == "" && !input.IncludeSubcards && t.ParentID != "" {
 				continue
 			}
 			if input.Tag != "" {
@@ -159,16 +159,16 @@ func (s *Server) registerTools() {
 			filtered = filtered[:input.Limit]
 		}
 
-		return nil, &GetTasksOutput{Tasks: filtered}, nil
+		return nil, &GetCardsOutput{Cards: filtered}, nil
 	})
 
-	// 2. create_task
+	// 2. create_card
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
-		Name:        "create_task",
-		Description: "Create a new kanban task markdown file.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, input CreateTaskInput) (*mcp.CallToolResult, *model.Task, error) {
+		Name:        "create_card",
+		Description: "Create a new kanban card markdown file.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, input CreateCardInput) (*mcp.CallToolResult, *model.Card, error) {
 		if strings.TrimSpace(input.Title) == "" {
-			return nil, nil, fmt.Errorf("task title cannot be empty")
+			return nil, nil, fmt.Errorf("card title cannot be empty")
 		}
 
 		if input.ParentID != "" {
@@ -179,29 +179,29 @@ func (s *Server) registerTools() {
 
 		status := strings.TrimSpace(input.Status)
 		if input.ParentID == "" && status == "" {
-			return nil, nil, fmt.Errorf("status is required for root tasks")
+			return nil, nil, fmt.Errorf("status is required for root cards")
 		}
 
 		var newRank string
 		if input.ParentID != "" && status == "" {
-			if subtasks, err := s.store.GetSubtasksByParentID(
+			if subcards, err := s.store.GetSubcardsByParentID(
 				input.ParentID,
-			); err == nil && len(subtasks) > 0 {
-				newRank = lexorank.Between(subtasks[len(subtasks)-1].Rank, "")
+			); err == nil && len(subcards) > 0 {
+				newRank = lexorank.Between(subcards[len(subcards)-1].Rank, "")
 			} else {
 				newRank = lexorank.Between("", "")
 			}
 		} else {
-			colTasks, _ := s.store.GetColumnTasks(status)
-			if len(colTasks) == 0 {
+			colCards, _ := s.store.GetColumnCards(status)
+			if len(colCards) == 0 {
 				newRank = lexorank.Between("", "")
 			} else {
-				lastRank := colTasks[len(colTasks)-1].Rank
+				lastRank := colCards[len(colCards)-1].Rank
 				newRank = lexorank.Between(lastRank, "")
 			}
 		}
 
-		newTask := &model.Task{
+		newCard := &model.Card{
 			ParentID: input.ParentID,
 			Title:    strings.TrimSpace(input.Title),
 			ColumnID: status,
@@ -210,147 +210,147 @@ func (s *Server) registerTools() {
 			Content:  input.Description,
 		}
 
-		if err := s.store.SaveTask(newTask); err != nil {
-			return nil, nil, fmt.Errorf("failed to save task: %w", err)
+		if err := s.store.SaveCard(newCard); err != nil {
+			return nil, nil, fmt.Errorf("failed to save card: %w", err)
 		}
 
 		if input.ParentID != "" {
-			_ = s.store.SyncParentSubtaskLinks(newTask.ID, "", input.ParentID, false)
+			_ = s.store.SyncParentSubcardLinks(newCard.ID, "", input.ParentID, false)
 		}
 
-		return nil, newTask, nil
+		return nil, newCard, nil
 	})
 
-	// 3. update_task_status
+	// 3. update_card_status
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
-		Name:        "update_task_status",
-		Description: "Update the status column and optional rank of a kanban task.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, input UpdateTaskStatusInput) (*mcp.CallToolResult, *model.Task, error) {
-		if input.TaskID == "" {
-			return nil, nil, fmt.Errorf("task_id is required")
+		Name:        "update_card_status",
+		Description: "Update the status column and optional rank of a kanban card.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, input UpdateCardStatusInput) (*mcp.CallToolResult, *model.Card, error) {
+		if input.CardID == "" {
+			return nil, nil, fmt.Errorf("card_id is required")
 		}
 		if input.NewStatus == "" {
 			return nil, nil, fmt.Errorf("new_status is required")
 		}
 
-		task, err := s.store.GetTaskByID(input.TaskID)
+		card, err := s.store.GetCardByID(input.CardID)
 		if err != nil {
-			return nil, nil, fmt.Errorf("task not found: %w", err)
+			return nil, nil, fmt.Errorf("card not found: %w", err)
 		}
 
-		columnChanged := task.ColumnID != input.NewStatus
-		task.ColumnID = input.NewStatus
+		columnChanged := card.ColumnID != input.NewStatus
+		card.ColumnID = input.NewStatus
 		if input.TargetRank != "" {
-			task.Rank = input.TargetRank
+			card.Rank = input.TargetRank
 		} else if columnChanged {
-			colTasks, _ := s.store.GetColumnTasks(input.NewStatus)
-			if len(colTasks) == 0 {
-				task.Rank = lexorank.Between("", "")
+			colCards, _ := s.store.GetColumnCards(input.NewStatus)
+			if len(colCards) == 0 {
+				card.Rank = lexorank.Between("", "")
 			} else {
-				task.Rank = lexorank.Between(colTasks[len(colTasks)-1].Rank, "")
+				card.Rank = lexorank.Between(colCards[len(colCards)-1].Rank, "")
 			}
 		}
 
-		if err := s.store.SaveTask(task); err != nil {
-			return nil, nil, fmt.Errorf("failed to update task: %w", err)
+		if err := s.store.SaveCard(card); err != nil {
+			return nil, nil, fmt.Errorf("failed to update card: %w", err)
 		}
 
-		return nil, task, nil
+		return nil, card, nil
 	})
 
-	// 4. search_tasks_fts
+	// 4. search_cards_fts
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
-		Name:        "search_tasks_fts",
-		Description: "Search tasks in active (non-archived) columns by title, content, tags, and custom fields using SQLite FTS5 full-text search.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, input SearchTasksInput) (*mcp.CallToolResult, *SearchTasksOutput, error) {
+		Name:        "search_cards_fts",
+		Description: "Search cards in active (non-archived) columns by title, content, tags, and custom fields using SQLite FTS5 full-text search.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, input SearchCardsInput) (*mcp.CallToolResult, *SearchCardsOutput, error) {
 		if strings.TrimSpace(input.Query) == "" {
 			return nil, nil, fmt.Errorf("query is required")
 		}
 
-		taskIDs, err := s.searchEngine.Search(input.Query)
+		cardIDs, err := s.searchEngine.Search(input.Query)
 		if err != nil {
 			return nil, nil, fmt.Errorf("search failed: %w", err)
 		}
 
-		activeTasks, err := s.store.GetActiveTasks()
+		activeCards, err := s.store.GetActiveCards()
 		if err != nil {
-			return nil, nil, fmt.Errorf("failed to load tasks: %w", err)
+			return nil, nil, fmt.Errorf("failed to load cards: %w", err)
 		}
 
-		taskMap := make(map[string]*model.Task, len(activeTasks))
-		for _, t := range activeTasks {
-			taskMap[t.ID] = t
+		cardMap := make(map[string]*model.Card, len(activeCards))
+		for _, t := range activeCards {
+			cardMap[t.ID] = t
 		}
 
-		matched := make([]*model.Task, 0)
-		for _, id := range taskIDs {
-			if t, ok := taskMap[id]; ok {
+		matched := make([]*model.Card, 0)
+		for _, id := range cardIDs {
+			if t, ok := cardMap[id]; ok {
 				matched = append(matched, t)
-			} else if t, err := s.store.GetTaskByID(id); err == nil && t != nil && t.ParentID != "" {
-				if _, parentActive := taskMap[t.ParentID]; parentActive {
+			} else if t, err := s.store.GetCardByID(id); err == nil && t != nil && t.ParentID != "" {
+				if _, parentActive := cardMap[t.ParentID]; parentActive {
 					matched = append(matched, t)
 				}
 			}
 		}
 
-		return nil, &SearchTasksOutput{Tasks: matched}, nil
+		return nil, &SearchCardsOutput{Cards: matched}, nil
 	})
 
-	// 5. update_task
+	// 5. update_card
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
-		Name:        "update_task",
-		Description: "Update task fields such as title, description, status, tags, rank, or custom fields.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, input UpdateTaskInput) (*mcp.CallToolResult, *model.Task, error) {
-		if strings.TrimSpace(input.TaskID) == "" {
-			return nil, nil, fmt.Errorf("task_id is required")
+		Name:        "update_card",
+		Description: "Update card fields such as title, description, status, tags, rank, or custom fields.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, input UpdateCardInput) (*mcp.CallToolResult, *model.Card, error) {
+		if strings.TrimSpace(input.CardID) == "" {
+			return nil, nil, fmt.Errorf("card_id is required")
 		}
 
-		task, err := s.store.GetTaskByID(input.TaskID)
+		card, err := s.store.GetCardByID(input.CardID)
 		if err != nil {
-			return nil, nil, fmt.Errorf("task not found: %w", err)
+			return nil, nil, fmt.Errorf("card not found: %w", err)
 		}
 
 		var oldParentID, newParentID string
 		parentChanged := false
 		if input.ParentID != nil {
-			if err := s.store.ValidateParentID(task.ID, *input.ParentID); err != nil {
+			if err := s.store.ValidateParentID(card.ID, *input.ParentID); err != nil {
 				return nil, nil, fmt.Errorf("invalid parent_id: %w", err)
 			}
-			oldParentID = task.ParentID
+			oldParentID = card.ParentID
 			newParentID = *input.ParentID
 			if oldParentID != newParentID {
 				parentChanged = true
-				task.ParentID = newParentID
+				card.ParentID = newParentID
 			}
 		}
 		if strings.TrimSpace(input.Title) != "" {
-			task.Title = strings.TrimSpace(input.Title)
+			card.Title = strings.TrimSpace(input.Title)
 		}
 		if input.Description != "" {
-			task.Content = input.Description
+			card.Content = input.Description
 		}
 		if input.Status != "" {
-			task.ColumnID = input.Status
+			card.ColumnID = input.Status
 		}
 		if input.Tags != nil {
-			task.Tags = input.Tags
+			card.Tags = input.Tags
 		}
 		if input.TargetRank != "" {
-			task.Rank = input.TargetRank
+			card.Rank = input.TargetRank
 		}
 		if input.CustomFields != nil {
-			task.CustomFields = input.CustomFields
+			card.CustomFields = input.CustomFields
 		}
 
-		if err := s.store.SaveTask(task); err != nil {
-			return nil, nil, fmt.Errorf("failed to update task: %w", err)
+		if err := s.store.SaveCard(card); err != nil {
+			return nil, nil, fmt.Errorf("failed to update card: %w", err)
 		}
 
 		if parentChanged {
-			_ = s.store.SyncParentSubtaskLinks(task.ID, oldParentID, newParentID, task.Completed)
+			_ = s.store.SyncParentSubcardLinks(card.ID, oldParentID, newParentID, card.Completed)
 		}
 
-		return nil, task, nil
+		return nil, card, nil
 	})
 }
 

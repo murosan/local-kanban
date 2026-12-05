@@ -42,12 +42,12 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/config", s.handleGetConfig)
 	mux.HandleFunc("PUT /api/config", s.handleSaveConfig)
 	mux.HandleFunc("POST /api/rebuild", s.handleRebuildCache)
-	mux.HandleFunc("GET /api/tasks", s.handleGetTasks)
-	mux.HandleFunc("GET /api/tasks/{id}", s.handleGetTask)
-	mux.HandleFunc("POST /api/tasks", s.handleCreateTask)
-	mux.HandleFunc("POST /api/tasks/{id}/duplicate", s.handleDuplicateTask)
-	mux.HandleFunc("PUT /api/tasks/{id}", s.handleUpdateTask)
-	mux.HandleFunc("DELETE /api/tasks/{id}", s.handleDeleteTask)
+	mux.HandleFunc("GET /api/cards", s.handleGetCards)
+	mux.HandleFunc("GET /api/cards/{id}", s.handleGetCard)
+	mux.HandleFunc("POST /api/cards", s.handleCreateCard)
+	mux.HandleFunc("POST /api/cards/{id}/duplicate", s.handleDuplicateCard)
+	mux.HandleFunc("PUT /api/cards/{id}", s.handleUpdateCard)
+	mux.HandleFunc("DELETE /api/cards/{id}", s.handleDeleteCard)
 	mux.HandleFunc("GET /api/tags", s.handleGetTags)
 
 	if s.mcpServer != nil {
@@ -82,35 +82,35 @@ func (s *Server) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, cfg)
 }
 
-func (s *Server) handleGetTasks(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleGetCards(w http.ResponseWriter, r *http.Request) {
 	rawQuery := strings.TrimSpace(r.URL.Query().Get("q"))
 	query := strings.ToLower(rawQuery)
 	includeHidden := r.URL.Query().Get("include_hidden") == "true"
 	includeArchived := r.URL.Query().Get("include_archived") == "true"
 
 	var (
-		tasks []*model.Task
+		cards []*model.Card
 		err   error
 	)
 	if !includeHidden && !includeArchived {
-		tasks, err = s.store.GetVisibleTasks()
+		cards, err = s.store.GetVisibleCards()
 	} else {
-		tasks, err = s.store.GetTasksByColumnFilter(includeHidden, includeArchived)
+		cards, err = s.store.GetCardsByColumnFilter(includeHidden, includeArchived)
 	}
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if tasks == nil {
-		tasks = make([]*model.Task, 0)
+	if cards == nil {
+		cards = make([]*model.Card, 0)
 	}
 
-	taskByID := make(map[string]*model.Task, len(tasks))
+	cardByID := make(map[string]*model.Card, len(cards))
 	childIDs := make(map[string]bool)
 	parentsByChildID := make(map[string][]string)
-	for _, t := range tasks {
-		taskByID[t.ID] = t
-		for _, ref := range t.Subtasks {
+	for _, t := range cards {
+		cardByID[t.ID] = t
+		for _, ref := range t.Subcards {
 			childIDs[ref.ID] = true
 			parentsByChildID[ref.ID] = append(parentsByChildID[ref.ID], t.ID)
 		}
@@ -120,28 +120,28 @@ func (s *Server) handleGetTasks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	markMatchedTask := func(matchedRootIDs map[string]bool, taskID string) {
-		if childIDs[taskID] {
-			for _, parentID := range parentsByChildID[taskID] {
-				if _, exists := taskByID[parentID]; exists {
+	markMatchedCard := func(matchedRootIDs map[string]bool, cardID string) {
+		if childIDs[cardID] {
+			for _, parentID := range parentsByChildID[cardID] {
+				if _, exists := cardByID[parentID]; exists {
 					matchedRootIDs[parentID] = true
 				}
 			}
 			return
 		}
-		if _, exists := taskByID[taskID]; exists {
-			matchedRootIDs[taskID] = true
+		if _, exists := cardByID[cardID]; exists {
+			matchedRootIDs[cardID] = true
 			return
 		}
-		// Handle subtasks with empty/hidden column_id not present in visible tasks
-		if sub, err := s.store.GetTaskByID(taskID); err == nil && sub != nil && sub.ParentID != "" {
-			if _, exists := taskByID[sub.ParentID]; exists {
+		// Handle subcards with empty/hidden column_id not present in visible cards
+		if sub, err := s.store.GetCardByID(cardID); err == nil && sub != nil && sub.ParentID != "" {
+			if _, exists := cardByID[sub.ParentID]; exists {
 				matchedRootIDs[sub.ParentID] = true
 			}
 		}
 	}
 
-	// Filter tasks if query exists
+	// Filter cards if query exists
 	var matchedRootIDs map[string]bool
 	if query != "" {
 		matchedRootIDs = make(map[string]bool)
@@ -151,24 +151,24 @@ func (s *Server) handleGetTasks(w http.ResponseWriter, r *http.Request) {
 			if err == nil {
 				usedSearchEngine = true
 				for _, id := range matchedIDs {
-					markMatchedTask(matchedRootIDs, id)
+					markMatchedCard(matchedRootIDs, id)
 				}
 			}
 		}
 		if !usedSearchEngine {
-			for _, t := range tasks {
-				if matchesTaskQuery(t, query) {
-					markMatchedTask(matchedRootIDs, t.ID)
+			for _, t := range cards {
+				if matchesCardQuery(t, query) {
+					markMatchedCard(matchedRootIDs, t.ID)
 				}
 			}
-			// Also check subtasks of visible root tasks (subtasks may have empty column_id)
-			for _, t := range tasks {
+			// Also check subcards of visible root cards (subcards may have empty column_id)
+			for _, t := range cards {
 				if childIDs[t.ID] || matchedRootIDs[t.ID] {
 					continue
 				}
-				if subs, err := s.store.GetSubtasksByParentID(t.ID); err == nil {
+				if subs, err := s.store.GetSubcardsByParentID(t.ID); err == nil {
 					for _, sub := range subs {
-						if matchesTaskQuery(sub, query) {
+						if matchesCardQuery(sub, query) {
 							matchedRootIDs[t.ID] = true
 							break
 						}
@@ -178,25 +178,25 @@ func (s *Server) handleGetTasks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Build root tasks list with attached subtasks
-	rootTasks := make([]*model.Task, 0)
-	for _, t := range tasks {
+	// Build root cards list with attached subcards
+	rootCards := make([]*model.Card, 0)
+	for _, t := range cards {
 		if childIDs[t.ID] {
-			// Subtasks are attached to root tasks
+			// Subcards are attached to root cards
 			continue
 		}
 		if matchedRootIDs != nil && !matchedRootIDs[t.ID] {
 			continue
 		}
 
-		s.attachSubtaskDetails(t)
-		rootTasks = append(rootTasks, toLightweightTask(t))
+		s.attachSubcardDetails(t)
+		rootCards = append(rootCards, toLightweightCard(t))
 	}
 
-	respondJSON(w, http.StatusOK, rootTasks)
+	respondJSON(w, http.StatusOK, rootCards)
 }
 
-func matchesTaskQuery(t *model.Task, lowerQuery string) bool {
+func matchesCardQuery(t *model.Card, lowerQuery string) bool {
 	if strings.Contains(strings.ToLower(t.Title), lowerQuery) ||
 		strings.Contains(strings.ToLower(t.Content), lowerQuery) ||
 		strings.Contains(strings.ToLower(t.Summary), lowerQuery) {
@@ -211,68 +211,68 @@ func matchesTaskQuery(t *model.Task, lowerQuery string) bool {
 	return strings.Contains(strings.ToLower(cfText), lowerQuery)
 }
 
-func (s *Server) attachSubtaskDetails(task *model.Task) {
-	subs, _ := s.store.GetSubtasksByParentID(task.ID)
-	task.SubtasksCount = len(subs)
+func (s *Server) attachSubcardDetails(card *model.Card) {
+	subs, _ := s.store.GetSubcardsByParentID(card.ID)
+	card.SubcardsCount = len(subs)
 	completed := 0
-	lightweightSubs := make([]*model.Task, len(subs))
+	lightweightSubs := make([]*model.Card, len(subs))
 	for i, sub := range subs {
 		if sub.Completed {
 			completed++
 		}
-		lightweightSubs[i] = toLightweightTask(sub)
+		lightweightSubs[i] = toLightweightCard(sub)
 	}
-	task.SubtasksCompletedCount = completed
-	task.SubtaskDetails = lightweightSubs
+	card.SubcardsCompletedCount = completed
+	card.SubcardDetails = lightweightSubs
 }
 
-func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleGetCard(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
-		respondError(w, http.StatusBadRequest, "Task ID required")
+		respondError(w, http.StatusBadRequest, "Card ID required")
 		return
 	}
 
-	task, err := s.store.GetTaskByID(id)
+	card, err := s.store.GetCardByID(id)
 	if err != nil {
-		respondError(w, http.StatusNotFound, "Task not found")
+		respondError(w, http.StatusNotFound, "Card not found")
 		return
 	}
 
-	if task.Summary == "" && task.Content != "" {
-		task.Summary = model.GenerateSummary(task.Content)
+	if card.Summary == "" && card.Content != "" {
+		card.Summary = model.GenerateSummary(card.Content)
 	}
 
-	s.attachSubtaskDetails(task)
+	s.attachSubcardDetails(card)
 
-	respondJSON(w, http.StatusOK, task)
+	respondJSON(w, http.StatusOK, card)
 }
 
-func toLightweightTask(t *model.Task) *model.Task {
+func toLightweightCard(t *model.Card) *model.Card {
 	summary := t.Summary
 	if summary == "" && t.Content != "" {
 		summary = model.GenerateSummary(t.Content)
 	}
-	copyTask := *t
-	copyTask.Content = ""
-	copyTask.Summary = summary
-	return &copyTask
+	copyCard := *t
+	copyCard.Content = ""
+	copyCard.Summary = summary
+	return &copyCard
 }
 
-type CreateTaskPayload struct {
+type CreateCardPayload struct {
 	ParentID     string                   `json:"parent_id,omitempty"`
 	Title        string                   `json:"title"`
 	ColumnID     string                   `json:"column_id"`
 	Tags         []string                 `json:"tags"`
 	CustomFields []model.CustomFieldValue `json:"custom_fields,omitempty"`
-	Subtasks     []model.SubtaskRef       `json:"subtasks,omitempty"`
+	Subcards     []model.SubcardRef       `json:"subcards,omitempty"`
 	Content      string                   `json:"content"`
 	PrevID       string                   `json:"prev_id"`
 	NextID       string                   `json:"next_id"`
 }
 
-func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
-	var payload CreateTaskPayload
+func (s *Server) handleCreateCard(w http.ResponseWriter, r *http.Request) {
+	var payload CreateCardPayload
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		respondError(w, http.StatusBadRequest, "Invalid payload")
 		return
@@ -299,11 +299,11 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 	// Calculate LexoRank
 	var rank string
 	if payload.ParentID != "" && payload.PrevID == "" && payload.NextID == "" {
-		if subtasks, err := s.store.GetSubtasksByParentID(
+		if subcards, err := s.store.GetSubcardsByParentID(
 			payload.ParentID,
 		); err == nil &&
-			len(subtasks) > 0 {
-			rank = lexorank.Between(subtasks[len(subtasks)-1].Rank, "")
+			len(subcards) > 0 {
+			rank = lexorank.Between(subcards[len(subcards)-1].Rank, "")
 		} else {
 			rank = lexorank.Between("", "")
 		}
@@ -316,50 +316,50 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	task := &model.Task{
+	card := &model.Card{
 		ParentID:     payload.ParentID,
 		Title:        strings.TrimSpace(payload.Title),
 		ColumnID:     colID,
 		Rank:         rank,
 		Tags:         payload.Tags,
 		CustomFields: payload.CustomFields,
-		Subtasks:     payload.Subtasks,
+		Subcards:     payload.Subcards,
 		Content:      payload.Content,
 	}
 
-	if err := s.store.SaveTask(task); err != nil {
+	if err := s.store.SaveCard(card); err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	// If parent_id is specified, add this task to parent's Subtasks
+	// If parent_id is specified, add this card to parent's Subcards
 	if payload.ParentID != "" {
-		_ = s.store.SyncParentSubtaskLinks(task.ID, "", payload.ParentID, false)
+		_ = s.store.SyncParentSubcardLinks(card.ID, "", payload.ParentID, false)
 	}
 
-	respondJSON(w, http.StatusCreated, task)
+	respondJSON(w, http.StatusCreated, card)
 }
 
-type DuplicateTaskPayload struct {
+type DuplicateCardPayload struct {
 	Title           string  `json:"title,omitempty"`
 	ColumnID        *string `json:"column_id,omitempty"`
-	IncludeSubtasks *bool   `json:"include_subtasks,omitempty"`
+	IncludeSubcards *bool   `json:"include_subcards,omitempty"`
 }
 
-func (s *Server) handleDuplicateTask(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleDuplicateCard(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
-		respondError(w, http.StatusBadRequest, "Task ID required")
+		respondError(w, http.StatusBadRequest, "Card ID required")
 		return
 	}
 
-	original, err := s.store.GetTaskByID(id)
+	original, err := s.store.GetCardByID(id)
 	if err != nil {
-		respondError(w, http.StatusNotFound, "Task not found")
+		respondError(w, http.StatusNotFound, "Card not found")
 		return
 	}
 
-	var payload DuplicateTaskPayload
+	var payload DuplicateCardPayload
 	if r.Body != nil {
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil && !errors.Is(err, io.EOF) {
 			respondError(w, http.StatusBadRequest, "Invalid payload")
@@ -380,15 +380,15 @@ func (s *Server) handleDuplicateTask(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	includeSubtasks := true
-	if payload.IncludeSubtasks != nil {
-		includeSubtasks = *payload.IncludeSubtasks
+	includeSubcards := true
+	if payload.IncludeSubcards != nil {
+		includeSubcards = *payload.IncludeSubcards
 	}
 
 	var rank string
 	originalCompleted := false
 	if original.ParentID != "" {
-		siblings, _ := s.store.GetSubtasksByParentID(original.ParentID)
+		siblings, _ := s.store.GetSubcardsByParentID(original.ParentID)
 		foundIdx := -1
 		for i, sib := range siblings {
 			if sib.ID == original.ID {
@@ -413,12 +413,12 @@ func (s *Server) handleDuplicateTask(w http.ResponseWriter, r *http.Request) {
 		prevID := ""
 		nextID := ""
 		if targetColumnID == original.ColumnID && targetColumnID != "" {
-			colTasks, _ := s.store.GetColumnTasks(targetColumnID)
-			for i, colTask := range colTasks {
-				if colTask.ID == original.ID {
+			colCards, _ := s.store.GetColumnCards(targetColumnID)
+			for i, colCard := range colCards {
+				if colCard.ID == original.ID {
 					prevID = original.ID
-					if i+1 < len(colTasks) {
-						nextID = colTasks[i+1].ID
+					if i+1 < len(colCards) {
+						nextID = colCards[i+1].ID
 					}
 					break
 				}
@@ -431,7 +431,7 @@ func (s *Server) handleDuplicateTask(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	duplicated := &model.Task{
+	duplicated := &model.Card{
 		ParentID:     original.ParentID,
 		Title:        newTitle,
 		ColumnID:     targetColumnID,
@@ -441,44 +441,44 @@ func (s *Server) handleDuplicateTask(w http.ResponseWriter, r *http.Request) {
 		Content:      original.Content,
 	}
 
-	if err := s.store.SaveTask(duplicated); err != nil {
+	if err := s.store.SaveCard(duplicated); err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
 	if original.ParentID != "" {
-		if err := s.store.InsertSubtaskLinkAfter(
+		if err := s.store.InsertSubcardLinkAfter(
 			original.ParentID,
 			original.ID,
 			duplicated.ID,
 			originalCompleted,
 		); err != nil {
-			_ = s.store.DeleteTask(duplicated.ID)
+			_ = s.store.DeleteCard(duplicated.ID)
 			respondError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		duplicated.Completed = originalCompleted
-	} else if includeSubtasks {
-		if origSubtasks, subErr := s.store.GetSubtasksByParentID(
+	} else if includeSubcards {
+		if origSubcards, subErr := s.store.GetSubcardsByParentID(
 			original.ID,
-		); subErr == nil && len(origSubtasks) > 0 {
-			subRanks := lexorank.GenerateRanks(len(origSubtasks))
-			newSubRefs := make([]model.SubtaskRef, 0, len(origSubtasks))
-			createdSubIDs := make([]string, 0, len(origSubtasks))
+		); subErr == nil && len(origSubcards) > 0 {
+			subRanks := lexorank.GenerateRanks(len(origSubcards))
+			newSubRefs := make([]model.SubcardRef, 0, len(origSubcards))
+			createdSubIDs := make([]string, 0, len(origSubcards))
 
 			cleanup := func() {
 				for _, subID := range createdSubIDs {
-					_ = s.store.DeleteTask(subID)
+					_ = s.store.DeleteCard(subID)
 				}
-				_ = s.store.DeleteTask(duplicated.ID)
+				_ = s.store.DeleteCard(duplicated.ID)
 			}
 
-			for i, subMeta := range origSubtasks {
-				fullSub, loadErr := s.store.GetTaskByID(subMeta.ID)
+			for i, subMeta := range origSubcards {
+				fullSub, loadErr := s.store.GetCardByID(subMeta.ID)
 				if loadErr != nil || fullSub == nil {
 					continue
 				}
-				dupSub := &model.Task{
+				dupSub := &model.Card{
 					ParentID:     duplicated.ID,
 					Title:        fullSub.Title,
 					ColumnID:     fullSub.ColumnID,
@@ -487,21 +487,21 @@ func (s *Server) handleDuplicateTask(w http.ResponseWriter, r *http.Request) {
 					CustomFields: model.CloneCustomFields(fullSub.CustomFields),
 					Content:      fullSub.Content,
 				}
-				if saveErr := s.store.SaveTask(dupSub); saveErr != nil {
+				if saveErr := s.store.SaveCard(dupSub); saveErr != nil {
 					cleanup()
 					respondError(w, http.StatusInternalServerError, saveErr.Error())
 					return
 				}
 				createdSubIDs = append(createdSubIDs, dupSub.ID)
-				newSubRefs = append(newSubRefs, model.SubtaskRef{
+				newSubRefs = append(newSubRefs, model.SubcardRef{
 					ID:        dupSub.ID,
 					Completed: subMeta.Completed,
 				})
 			}
 
 			if len(newSubRefs) > 0 {
-				duplicated.Subtasks = newSubRefs
-				if saveErr := s.store.SaveTask(duplicated); saveErr != nil {
+				duplicated.Subcards = newSubRefs
+				if saveErr := s.store.SaveCard(duplicated); saveErr != nil {
 					cleanup()
 					respondError(w, http.StatusInternalServerError, saveErr.Error())
 					return
@@ -510,38 +510,38 @@ func (s *Server) handleDuplicateTask(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s.attachSubtaskDetails(duplicated)
+	s.attachSubcardDetails(duplicated)
 
 	respondJSON(w, http.StatusCreated, duplicated)
 }
 
-type UpdateTaskPayload struct {
+type UpdateCardPayload struct {
 	ParentID     *string                  `json:"parent_id,omitempty"`
 	Title        *string                  `json:"title"`
 	ColumnID     *string                  `json:"column_id"`
 	Tags         []string                 `json:"tags"`
 	CustomFields []model.CustomFieldValue `json:"custom_fields,omitempty"`
-	Subtasks     *[]model.SubtaskRef      `json:"subtasks,omitempty"`
+	Subcards     *[]model.SubcardRef      `json:"subcards,omitempty"`
 	Content      *string                  `json:"content"`
 	Rank         *string                  `json:"rank"`
 	PrevID       string                   `json:"prev_id"`
 	NextID       string                   `json:"next_id"`
 }
 
-func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleUpdateCard(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
-		respondError(w, http.StatusBadRequest, "Task ID required")
+		respondError(w, http.StatusBadRequest, "Card ID required")
 		return
 	}
 
-	task, err := s.store.GetTaskByID(id)
+	card, err := s.store.GetCardByID(id)
 	if err != nil {
-		respondError(w, http.StatusNotFound, "Task not found")
+		respondError(w, http.StatusNotFound, "Card not found")
 		return
 	}
 
-	var payload UpdateTaskPayload
+	var payload UpdateCardPayload
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		respondError(w, http.StatusBadRequest, "Invalid payload")
 		return
@@ -552,15 +552,15 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 	parentChanged := false
 
 	if payload.ParentID != nil {
-		if err := s.store.ValidateParentID(task.ID, *payload.ParentID); err != nil {
+		if err := s.store.ValidateParentID(card.ID, *payload.ParentID); err != nil {
 			respondError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		oldParentID = task.ParentID
+		oldParentID = card.ParentID
 		newParentID = *payload.ParentID
 		if oldParentID != newParentID {
 			parentChanged = true
-			task.ParentID = newParentID
+			card.ParentID = newParentID
 		}
 	}
 	if payload.Title != nil {
@@ -569,61 +569,61 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 			respondError(w, http.StatusBadRequest, "Title cannot be empty")
 			return
 		}
-		task.Title = trimmedTitle
+		card.Title = trimmedTitle
 	}
 	// Save old column ID before update to correctly detect column change
-	oldColumnID := task.ColumnID
+	oldColumnID := card.ColumnID
 	if payload.ColumnID != nil {
-		task.ColumnID = *payload.ColumnID
+		card.ColumnID = *payload.ColumnID
 	}
 	if payload.Tags != nil {
-		task.Tags = payload.Tags
+		card.Tags = payload.Tags
 	}
 	if payload.CustomFields != nil {
-		task.CustomFields = payload.CustomFields
+		card.CustomFields = payload.CustomFields
 	}
-	if payload.Subtasks != nil {
-		task.Subtasks = *payload.Subtasks
+	if payload.Subcards != nil {
+		card.Subcards = *payload.Subcards
 	}
 	if payload.Content != nil {
-		task.Content = *payload.Content
+		card.Content = *payload.Content
 	}
 
-	targetColumnID := task.ColumnID
+	targetColumnID := card.ColumnID
 	columnChanged := payload.ColumnID != nil && *payload.ColumnID != oldColumnID
 
 	// Calculate new Rank if explicit rank, or prev_id / next_id provided, or column changed
 	if payload.Rank != nil {
-		task.Rank = *payload.Rank
+		card.Rank = *payload.Rank
 	} else if payload.PrevID != "" || payload.NextID != "" || columnChanged {
-		newRank, err := s.calculateRank(targetColumnID, task.ID, payload.PrevID, payload.NextID)
+		newRank, err := s.calculateRank(targetColumnID, card.ID, payload.PrevID, payload.NextID)
 		if err != nil {
 			respondError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		task.Rank = newRank
+		card.Rank = newRank
 	}
 
-	if err := s.store.SaveTask(task); err != nil {
+	if err := s.store.SaveCard(card); err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
 	if parentChanged {
-		_ = s.store.SyncParentSubtaskLinks(task.ID, oldParentID, newParentID, task.Completed)
+		_ = s.store.SyncParentSubcardLinks(card.ID, oldParentID, newParentID, card.Completed)
 	}
 
-	respondJSON(w, http.StatusOK, task)
+	respondJSON(w, http.StatusOK, card)
 }
 
-func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleDeleteCard(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
-		respondError(w, http.StatusBadRequest, "Task ID required")
+		respondError(w, http.StatusBadRequest, "Card ID required")
 		return
 	}
 
-	if err := s.store.DeleteTask(id); err != nil {
+	if err := s.store.DeleteCard(id); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			respondError(w, http.StatusNotFound, err.Error())
 			return
@@ -640,10 +640,10 @@ func (s *Server) handleRebuildCache(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	tasks, err := s.store.GetAllTasks()
+	cards, err := s.store.GetAllCards()
 	count := 0
 	if err == nil {
-		count = len(tasks)
+		count = len(cards)
 	}
 	respondJSON(w, http.StatusOK, map[string]any{
 		"message": "Database rebuilt successfully",
@@ -665,28 +665,28 @@ func (s *Server) handleGetTags(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) calculateRank(
 	columnID string,
-	movingTaskID string,
+	movingCardID string,
 	prevID string,
 	nextID string,
 ) (string, error) {
 	var prevRank, nextRank string
 	if prevID != "" {
-		if prevTask, err := s.store.GetTaskByID(prevID); err == nil && prevTask != nil {
-			prevRank = prevTask.Rank
+		if prevCard, err := s.store.GetCardByID(prevID); err == nil && prevCard != nil {
+			prevRank = prevCard.Rank
 		}
 	}
 	if nextID != "" {
-		if nextTask, err := s.store.GetTaskByID(nextID); err == nil && nextTask != nil {
-			nextRank = nextTask.Rank
+		if nextCard, err := s.store.GetCardByID(nextID); err == nil && nextCard != nil {
+			nextRank = nextCard.Rank
 		}
 	}
 
 	if prevID == "" && nextID == "" && columnID != "" {
-		tasks, err := s.store.GetColumnTasks(columnID)
+		cards, err := s.store.GetColumnCards(columnID)
 		if err == nil {
-			for _, task := range slices.Backward(tasks) {
-				if task.ID != movingTaskID {
-					prevRank = task.Rank
+			for _, card := range slices.Backward(cards) {
+				if card.ID != movingCardID {
+					prevRank = card.Rank
 					break
 				}
 			}
@@ -699,7 +699,7 @@ func (s *Server) calculateRank(
 
 	return s.rebalanceColumnAndResolveRank(
 		columnID,
-		movingTaskID,
+		movingCardID,
 		prevID,
 		nextID,
 		prevRank,
@@ -709,7 +709,7 @@ func (s *Server) calculateRank(
 
 func (s *Server) rebalanceColumnAndResolveRank(
 	columnID string,
-	movingTaskID string,
+	movingCardID string,
 	prevID string,
 	nextID string,
 	prevRank string,
@@ -719,14 +719,14 @@ func (s *Server) rebalanceColumnAndResolveRank(
 		return lexorank.Between(prevRank, nextRank), nil
 	}
 
-	tasks, err := s.store.GetColumnTasks(columnID)
+	cards, err := s.store.GetColumnCards(columnID)
 	if err != nil {
 		return lexorank.Between(prevRank, nextRank), nil
 	}
 
-	existing := make([]*model.Task, 0, len(tasks))
-	for _, t := range tasks {
-		if t.ID != movingTaskID {
+	existing := make([]*model.Card, 0, len(cards))
+	for _, t := range cards {
+		if t.ID != movingCardID {
 			existing = append(existing, t)
 		}
 	}
@@ -762,7 +762,7 @@ func (s *Server) rebalanceColumnAndResolveRank(
 		updates[t.ID] = newRanks[rankIdx]
 	}
 
-	if err := s.store.UpdateTaskRanks(updates); err != nil {
+	if err := s.store.UpdateCardRanks(updates); err != nil {
 		return "", err
 	}
 

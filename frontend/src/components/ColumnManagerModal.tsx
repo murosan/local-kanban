@@ -35,7 +35,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COLOR_PRESETS } from "../constants/colors";
 import { getCustomFieldTypeKey } from "../i18n/translations";
 import { useI18n } from "../i18n/useI18n";
-import { fetchTasks } from "../services/api";
+import { fetchCards } from "../services/api";
 import type {
 	BoardLane,
 	Column,
@@ -43,7 +43,7 @@ import type {
 	CustomFieldDef,
 	CustomFieldOption,
 	CustomFieldType,
-} from "../types/task";
+} from "../types/card";
 import {
 	archiveColumnInConfig,
 	moveColumnInConfigModal,
@@ -130,7 +130,7 @@ const SortableChecklistPresetOption: React.FC<
 
 	const optionDisplayName =
 		option.value.trim() ||
-		t("taskModal.checklistItemFallbackName", { index: index + 1 });
+		t("cardModal.checklistItemFallbackName", { index: index + 1 });
 
 	return (
 		<div
@@ -338,7 +338,7 @@ const SortableChecklistPresetOptionsList: React.FC<
 
 	const getOptionDisplayName = (opt: CustomFieldOption, index: number) =>
 		opt.value.trim() ||
-		t("taskModal.checklistItemFallbackName", { index: index + 1 });
+		t("cardModal.checklistItemFallbackName", { index: index + 1 });
 
 	const handleMoveOption = (index: number, direction: "up" | "down") => {
 		const delta = direction === "up" ? -1 : 1;
@@ -788,7 +788,7 @@ export const ColumnManagerModal: React.FC<ColumnManagerModalProps> = ({
 	const [localColumns, setLocalColumns] = useState<Column[]>(() =>
 		syncColumnOrderFromLanes(initialColumns, initialLanes),
 	);
-	const [taskCountsByColumn, setTaskCountsByColumn] = useState<Record<
+	const [cardCountsByColumn, setCardCountsByColumn] = useState<Record<
 		string,
 		number
 	> | null>(null);
@@ -895,20 +895,20 @@ export const ColumnManagerModal: React.FC<ColumnManagerModalProps> = ({
 		let cancelled = false;
 		(async () => {
 			try {
-				const allTasks = await fetchTasks(undefined, {
+				const allCards = await fetchCards(undefined, {
 					includeHidden: true,
 					includeArchived: true,
 				});
 				if (cancelled) return;
 				const counts: Record<string, number> = {};
-				for (const task of allTasks) {
-					if (task.column_id) {
-						counts[task.column_id] = (counts[task.column_id] ?? 0) + 1;
+				for (const card of allCards) {
+					if (card.column_id) {
+						counts[card.column_id] = (counts[card.column_id] ?? 0) + 1;
 					}
 				}
-				setTaskCountsByColumn(counts);
+				setCardCountsByColumn(counts);
 			} catch (err) {
-				console.error("Failed to fetch column task counts:", err);
+				console.error("Failed to fetch column card counts:", err);
 			}
 		})();
 		return () => {
@@ -1644,7 +1644,7 @@ export const ColumnManagerModal: React.FC<ColumnManagerModalProps> = ({
 												{t("configModal.archivedSectionDesc")}
 											</p>
 											{archivedColumns.map((col) => {
-												const count = taskCountsByColumn?.[col.id];
+												const count = cardCountsByColumn?.[col.id];
 												const formattedDate = formatArchivedAt(col.archived_at);
 												return (
 													<div
@@ -1665,7 +1665,7 @@ export const ColumnManagerModal: React.FC<ColumnManagerModalProps> = ({
 																	</span>
 																	{count !== undefined && (
 																		<span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] shrink-0">
-																			{t("configModal.taskCount", { count })}
+																			{t("configModal.cardCount", { count })}
 																		</span>
 																	)}
 																</div>

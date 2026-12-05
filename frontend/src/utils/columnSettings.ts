@@ -1,4 +1,4 @@
-import type { Column, ColumnSettings } from "../types/task";
+import type { Column, ColumnSettings } from "../types/card";
 
 export function isColumnArchived(column: Column): boolean {
 	return column.archived === true;
@@ -38,22 +38,22 @@ export function isColumnCardDetailsVisible(column: Column): boolean {
 
 export function shouldRenderColumnCards(
 	column: Column,
-	options: { hasActiveSearch: boolean; matchedTaskCount: number },
+	options: { hasActiveSearch: boolean; matchedCardCount: number },
 ): boolean {
 	if (isColumnCardsVisible(column)) {
 		return true;
 	}
-	return options.hasActiveSearch && options.matchedTaskCount > 0;
+	return options.hasActiveSearch && options.matchedCardCount > 0;
 }
 
 export function isTemporarilyExpandedBySearch(
 	column: Column,
-	options: { hasActiveSearch: boolean; matchedTaskCount: number },
+	options: { hasActiveSearch: boolean; matchedCardCount: number },
 ): boolean {
 	return (
 		!isColumnCardsVisible(column) &&
 		options.hasActiveSearch &&
-		options.matchedTaskCount > 0
+		options.matchedCardCount > 0
 	);
 }
 

@@ -3,17 +3,17 @@ import { CSS } from "@dnd-kit/utilities";
 import { CheckSquare, GripVertical, Square, Trash2 } from "lucide-react";
 import type React from "react";
 import { useI18n } from "../../i18n/useI18n";
-import type { Column, Task } from "../../types/task";
+import type { Card, Column } from "../../types/card";
 
-interface SortableSubtaskItemProps {
-	sub: Task;
+interface SortableSubcardItemProps {
+	sub: Card;
 	columns: Column[];
-	onToggle: (sub: Task) => void;
-	onOpen: (sub: Task) => void;
-	onDelete: (sub: Task) => void;
+	onToggle: (sub: Card) => void;
+	onOpen: (sub: Card) => void;
+	onDelete: (sub: Card) => void;
 }
 
-export const SortableSubtaskItem: React.FC<SortableSubtaskItemProps> = ({
+export const SortableSubcardItem: React.FC<SortableSubcardItemProps> = ({
 	sub,
 	columns,
 	onToggle,
@@ -44,7 +44,7 @@ export const SortableSubtaskItem: React.FC<SortableSubtaskItemProps> = ({
 		<div
 			ref={setNodeRef}
 			style={style}
-			className={`flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] group/subtask hover:border-blue-500/40 transition-all ${
+			className={`flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] group/subcard hover:border-blue-500/40 transition-all ${
 				isDragging ? "opacity-50 ring-2 ring-blue-500 z-50 shadow-lg" : ""
 			}`}
 		>
@@ -54,7 +54,7 @@ export const SortableSubtaskItem: React.FC<SortableSubtaskItemProps> = ({
 					{...attributes}
 					{...listeners}
 					className="cursor-grab active:cursor-grabbing text-[var(--text-muted)] hover:text-[var(--text-primary)] p-0.5 rounded transition-colors shrink-0"
-					title={t("taskModal.dragToReorderSubtask")}
+					title={t("cardModal.dragToReorderSubcard")}
 				>
 					<GripVertical className="w-3.5 h-3.5" />
 				</button>
@@ -101,8 +101,8 @@ export const SortableSubtaskItem: React.FC<SortableSubtaskItemProps> = ({
 				<button
 					type="button"
 					onClick={() => onDelete(sub)}
-					className="p-1 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 opacity-0 group-hover/subtask:opacity-100 transition-all cursor-pointer"
-					title={t("taskModal.subtaskActionsTooltip")}
+					className="p-1 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 opacity-0 group-hover/subcard:opacity-100 transition-all cursor-pointer"
+					title={t("cardModal.subcardActionsTooltip")}
 				>
 					<Trash2 className="w-3.5 h-3.5" />
 				</button>

@@ -11,9 +11,9 @@ services:
     ports:
       - '7112:7112'
     volumes:
-      - ./tasks.prod:/app/tasks
+      - ./cards.prod:/app/cards
     environment:
       - PORT=7112
       - HOST=0.0.0.0
-      - TASKS_DIR=/app/tasks
+      - CARDS_DIR=/app/cards
     restart: unless-stopped

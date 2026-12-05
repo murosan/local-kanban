@@ -28,7 +28,7 @@ describe("cardRoute", () => {
 
 		it("returns null for non-card or malformed paths", () => {
 			expect(parseCardIdFromPathname("/")).toBeNull();
-			expect(parseCardIdFromPathname("/tasks/123")).toBeNull();
+			expect(parseCardIdFromPathname("/items/123")).toBeNull();
 			expect(parseCardIdFromPathname("/cards")).toBeNull();
 			expect(parseCardIdFromPathname("/cards/")).toBeNull();
 			expect(parseCardIdFromPathname("/cards/a/b")).toBeNull();

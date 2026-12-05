@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LinkItem } from "../types/task";
+import type { LinkItem } from "../types/card";
 import {
 	createLinkItem,
 	getLinkDisplayText,

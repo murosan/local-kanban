@@ -1,4 +1,4 @@
-import type { BoardLane, Column } from "../types/task";
+import type { BoardLane, Column } from "../types/card";
 import { isColumnActive, isColumnBoardVisible } from "./columnSettings";
 
 export interface ResolvedBoardLane {
@@ -409,7 +409,7 @@ export function unstackColumn(
 }
 
 /**
- * Archives a column (removes it from lanes, records archived_at, and preserves its settings/tasks).
+ * Archives a column (removes it from lanes, records archived_at, and preserves its settings/cards).
  */
 export function archiveColumnInConfig(
 	columns: Column[],

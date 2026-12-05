@@ -1,9 +1,9 @@
 import type {
+	Card,
 	CustomFieldDef,
 	CustomFieldOption,
 	CustomFieldValue,
-	Task,
-} from "../../types/task";
+} from "../../types/card";
 import { normalizeChecklistItems } from "../../utils/checklistField";
 import { normalizeLinkItems } from "../../utils/linkField";
 import { ensureUniqueIds } from "../../utils/reorder";
@@ -22,14 +22,14 @@ export const resolveFieldOptions = (
 	[];
 
 export const parseInitialCustomFields = (
-	taskData: Task | null,
+	cardData: Card | null,
 	presetFields: CustomFieldDef[],
 	defaultFieldName: string = "Field",
 ): CustomFieldValue[] => {
-	if (!taskData?.custom_fields) return [];
-	if (Array.isArray(taskData.custom_fields)) {
+	if (!cardData?.custom_fields) return [];
+	if (Array.isArray(cardData.custom_fields)) {
 		return ensureUniqueIds(
-			taskData.custom_fields.map((cf) => {
+			cardData.custom_fields.map((cf) => {
 				const fieldId = cf.id || cf.field_id || generateRandomId("cf");
 				const fieldType = cf.type || "text";
 				return {
@@ -51,7 +51,7 @@ export const parseInitialCustomFields = (
 		);
 	}
 	// Legacy Record<string, CustomFieldValue> fallback
-	const legacyMap = taskData.custom_fields as unknown as Record<
+	const legacyMap = cardData.custom_fields as unknown as Record<
 		string,
 		Partial<CustomFieldValue> | undefined
 	>;

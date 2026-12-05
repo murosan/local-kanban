@@ -27,7 +27,7 @@ type Store struct {
 
 func NewStore(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, fmt.Errorf("failed to create tasks directory: %w", err)
+		return nil, fmt.Errorf("failed to create cards directory: %w", err)
 	}
 	return &Store{dir: dir}, nil
 }
@@ -47,11 +47,11 @@ func (s *Store) SyncCache() error {
 		return nil
 	}
 
-	tasks, err := s.GetAllTasks()
+	cards, err := s.GetAllCards()
 	if err != nil {
 		return err
 	}
-	return c.SyncAll(tasks)
+	return c.SyncAll(cards)
 }
 
 // GetBoardConfig reads .kanban_config.json or returns default columns.
@@ -238,47 +238,47 @@ func (s *Store) GetActiveColumnIDs() ([]string, error) {
 	return s.getActiveColumnIDsUnlocked()
 }
 
-func sortTasksByRank(tasks []*model.Task) {
-	sort.Slice(tasks, func(i, j int) bool {
-		if tasks[i].Rank == tasks[j].Rank {
-			return tasks[i].ID < tasks[j].ID
+func sortCardsByRank(cards []*model.Card) {
+	sort.Slice(cards, func(i, j int) bool {
+		if cards[i].Rank == cards[j].Rank {
+			return cards[i].ID < cards[j].ID
 		}
-		return tasks[i].Rank < tasks[j].Rank
+		return cards[i].Rank < cards[j].Rank
 	})
 }
 
-func (s *Store) readTasksFromDirUnlocked(filter func(*model.Task) bool) ([]*model.Task, error) {
+func (s *Store) readCardsFromDirUnlocked(filter func(*model.Card) bool) ([]*model.Card, error) {
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read directory: %w", err)
 	}
 
-	tasks := make([]*model.Task, 0)
+	cards := make([]*model.Card, 0)
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
 			continue
 		}
 		path := filepath.Join(s.dir, entry.Name())
-		task, err := s.readTaskFile(path)
+		card, err := s.readCardFile(path)
 		if err != nil {
-			// Skip corrupted or invalid non-task md files safely
+			// Skip corrupted or invalid non-card md files safely
 			continue
 		}
-		if filter == nil || filter(task) {
-			tasks = append(tasks, task)
+		if filter == nil || filter(card) {
+			cards = append(cards, card)
 		}
 	}
 
-	sortTasksByRank(tasks)
-	return tasks, nil
+	sortCardsByRank(cards)
+	return cards, nil
 }
 
-func (s *Store) getTasksByAllowedColumnIDsUnlocked(
+func (s *Store) getCardsByAllowedColumnIDsUnlocked(
 	columnIDs []string,
 	allowedIDs []string,
-) ([]*model.Task, error) {
+) ([]*model.Card, error) {
 	if len(columnIDs) == 0 || len(allowedIDs) == 0 {
-		return []*model.Task{}, nil
+		return []*model.Card{}, nil
 	}
 
 	allowedMap := make(map[string]bool, len(allowedIDs))
@@ -294,7 +294,7 @@ func (s *Store) getTasksByAllowedColumnIDsUnlocked(
 	}
 
 	if len(targetIDs) == 0 {
-		return []*model.Task{}, nil
+		return []*model.Card{}, nil
 	}
 
 	colMap := make(map[string]bool, len(targetIDs))
@@ -303,220 +303,220 @@ func (s *Store) getTasksByAllowedColumnIDsUnlocked(
 	}
 
 	if s.cache != nil {
-		cachedTasks, err := s.cache.GetTasksByColumnIDs(targetIDs)
-		if err == nil && len(cachedTasks) > 0 {
-			tasks := make([]*model.Task, 0, len(cachedTasks))
-			for _, task := range cachedTasks {
-				if colMap[task.ColumnID] {
-					tasks = append(tasks, task)
+		cachedCards, err := s.cache.GetCardsByColumnIDs(targetIDs)
+		if err == nil && len(cachedCards) > 0 {
+			cards := make([]*model.Card, 0, len(cachedCards))
+			for _, card := range cachedCards {
+				if colMap[card.ColumnID] {
+					cards = append(cards, card)
 				}
 			}
-			sortTasksByRank(tasks)
-			return tasks, nil
+			sortCardsByRank(cards)
+			return cards, nil
 		}
 	}
 
 	// Fallback when cache is disabled or empty
-	return s.readTasksFromDirUnlocked(func(task *model.Task) bool {
-		return colMap[task.ColumnID]
+	return s.readCardsFromDirUnlocked(func(card *model.Card) bool {
+		return colMap[card.ColumnID]
 	})
 }
 
-func (s *Store) getTasksByColumnIDsUnlocked(columnIDs []string) ([]*model.Task, error) {
+func (s *Store) getCardsByColumnIDsUnlocked(columnIDs []string) ([]*model.Card, error) {
 	visibleIDs, err := s.getVisibleColumnIDsUnlocked()
 	if err != nil {
 		return nil, err
 	}
-	return s.getTasksByAllowedColumnIDsUnlocked(columnIDs, visibleIDs)
+	return s.getCardsByAllowedColumnIDsUnlocked(columnIDs, visibleIDs)
 }
 
-// GetColumnTasks returns all tasks belonging to a column ID regardless of column visibility,
+// GetColumnCards returns all cards belonging to a column ID regardless of column visibility,
 // sorted by rank ascending. Intended for internal rank calculation and column rebalancing.
-func (s *Store) GetColumnTasks(columnID string) ([]*model.Task, error) {
+func (s *Store) GetColumnCards(columnID string) ([]*model.Card, error) {
 	if columnID == "" {
-		return []*model.Task{}, nil
+		return []*model.Card{}, nil
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	if s.cache != nil {
-		cachedTasks, err := s.cache.GetTasksByColumnIDs([]string{columnID})
-		if err == nil && len(cachedTasks) > 0 {
-			sortTasksByRank(cachedTasks)
-			return cachedTasks, nil
+		cachedCards, err := s.cache.GetCardsByColumnIDs([]string{columnID})
+		if err == nil && len(cachedCards) > 0 {
+			sortCardsByRank(cachedCards)
+			return cachedCards, nil
 		}
 	}
 
-	return s.readTasksFromDirUnlocked(func(task *model.Task) bool {
-		return task.ColumnID == columnID
+	return s.readCardsFromDirUnlocked(func(card *model.Card) bool {
+		return card.ColumnID == columnID
 	})
 }
 
-// GetTasksByColumnIDs reads and parses task markdown files matching the specified column IDs.
-// It leverages SQLite cache index when available and excludes non-visible, archived, and deleted column tasks.
-func (s *Store) GetTasksByColumnIDs(columnIDs []string) ([]*model.Task, error) {
+// GetCardsByColumnIDs reads and parses card markdown files matching the specified column IDs.
+// It leverages SQLite cache index when available and excludes non-visible, archived, and deleted column cards.
+func (s *Store) GetCardsByColumnIDs(columnIDs []string) ([]*model.Card, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.getTasksByColumnIDsUnlocked(columnIDs)
+	return s.getCardsByColumnIDsUnlocked(columnIDs)
 }
 
-// GetVisibleTasks returns tasks belonging to board-visible, active (non-archived), and non-deleted columns.
-func (s *Store) GetVisibleTasks() ([]*model.Task, error) {
+// GetVisibleCards returns cards belonging to board-visible, active (non-archived), and non-deleted columns.
+func (s *Store) GetVisibleCards() ([]*model.Card, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	colIDs, err := s.getVisibleColumnIDsUnlocked()
 	if err != nil {
 		return nil, err
 	}
-	return s.getTasksByAllowedColumnIDsUnlocked(colIDs, colIDs)
+	return s.getCardsByAllowedColumnIDsUnlocked(colIDs, colIDs)
 }
 
-// GetActiveTasks returns tasks belonging to all active (non-archived) columns, including temporarily hidden columns.
-func (s *Store) GetActiveTasks() ([]*model.Task, error) {
+// GetActiveCards returns cards belonging to all active (non-archived) columns, including temporarily hidden columns.
+func (s *Store) GetActiveCards() ([]*model.Card, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	colIDs, err := s.getActiveColumnIDsUnlocked()
 	if err != nil {
 		return nil, err
 	}
-	return s.getTasksByAllowedColumnIDsUnlocked(colIDs, colIDs)
+	return s.getCardsByAllowedColumnIDsUnlocked(colIDs, colIDs)
 }
 
-// GetActiveTasksByColumnID returns tasks belonging to a single active (non-archived) column ID.
-func (s *Store) GetActiveTasksByColumnID(columnID string) ([]*model.Task, error) {
+// GetActiveCardsByColumnID returns cards belonging to a single active (non-archived) column ID.
+func (s *Store) GetActiveCardsByColumnID(columnID string) ([]*model.Card, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	activeIDs, err := s.getActiveColumnIDsUnlocked()
 	if err != nil {
 		return nil, err
 	}
-	return s.getTasksByAllowedColumnIDsUnlocked([]string{columnID}, activeIDs)
+	return s.getCardsByAllowedColumnIDsUnlocked([]string{columnID}, activeIDs)
 }
 
-// GetTasksByColumnFilter returns tasks belonging to columns matching the visibility/archive filter.
-func (s *Store) GetTasksByColumnFilter(
+// GetCardsByColumnFilter returns cards belonging to columns matching the visibility/archive filter.
+func (s *Store) GetCardsByColumnFilter(
 	includeHidden bool,
 	includeArchived bool,
-) ([]*model.Task, error) {
+) ([]*model.Card, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	colIDs, err := s.getFilteredColumnIDsUnlocked(includeHidden, includeArchived)
 	if err != nil {
 		return nil, err
 	}
-	return s.getTasksByAllowedColumnIDsUnlocked(colIDs, colIDs)
+	return s.getCardsByAllowedColumnIDsUnlocked(colIDs, colIDs)
 }
 
-// GetTasksByColumnID returns tasks belonging to a single board-visible, active column ID.
-func (s *Store) GetTasksByColumnID(columnID string) ([]*model.Task, error) {
-	return s.GetTasksByColumnIDs([]string{columnID})
+// GetCardsByColumnID returns cards belonging to a single board-visible, active column ID.
+func (s *Store) GetCardsByColumnID(columnID string) ([]*model.Card, error) {
+	return s.GetCardsByColumnIDs([]string{columnID})
 }
 
-// GetAllTasks reads all .md files in the store directory and parses them into Task structs.
-func (s *Store) GetAllTasks() ([]*model.Task, error) {
+// GetAllCards reads all .md files in the store directory and parses them into Card structs.
+func (s *Store) GetAllCards() ([]*model.Card, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.getAllTasksUnlocked()
+	return s.getAllCardsUnlocked()
 }
 
-func (s *Store) getAllTasksUnlocked() ([]*model.Task, error) {
-	return s.readTasksFromDirUnlocked(nil)
+func (s *Store) getAllCardsUnlocked() ([]*model.Card, error) {
+	return s.readCardsFromDirUnlocked(nil)
 }
 
-// GetSubtasksByParentID returns all subtasks belonging to the given parent task ID.
-func (s *Store) GetSubtasksByParentID(parentID string) ([]*model.Task, error) {
+// GetSubcardsByParentID returns all subcards belonging to the given parent card ID.
+func (s *Store) GetSubcardsByParentID(parentID string) ([]*model.Card, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.getSubtasksByParentIDUnlocked(parentID)
+	return s.getSubcardsByParentIDUnlocked(parentID)
 }
 
-func (s *Store) getSubtasksByParentIDUnlocked(parentID string) ([]*model.Task, error) {
-	parentTask, err := s.getTaskMetaByIDUnlocked(parentID)
+func (s *Store) getSubcardsByParentIDUnlocked(parentID string) ([]*model.Card, error) {
+	parentCard, err := s.getCardMetaByIDUnlocked(parentID)
 	if err != nil {
 		return nil, err
 	}
 
-	var subtasks []*model.Task
+	var subcards []*model.Card
 	seenIDs := make(map[string]bool)
 
-	// 1. If parent task has Subtasks defined (SSOT), retrieve each subtask directly
-	if len(parentTask.Subtasks) > 0 {
-		for _, ref := range parentTask.Subtasks {
-			sub, err := s.getTaskMetaByIDUnlocked(ref.ID)
+	// 1. If parent card has Subcards defined (SSOT), retrieve each subcard directly
+	if len(parentCard.Subcards) > 0 {
+		for _, ref := range parentCard.Subcards {
+			sub, err := s.getCardMetaByIDUnlocked(ref.ID)
 			if err == nil && sub != nil {
 				subCopy := *sub
 				subCopy.Completed = ref.Completed
-				subtasks = append(subtasks, &subCopy)
+				subcards = append(subcards, &subCopy)
 				seenIDs[ref.ID] = true
 			}
 		}
 	}
 
-	// 2. Also retrieve any subtasks that have t.ParentID == parentID but were not in parentTask.Subtasks
+	// 2. Also retrieve any subcards that have t.ParentID == parentID but were not in parentCard.Subcards
 	if s.cache != nil {
-		cached, err := s.cache.GetSubtasksByParentID(parentID)
+		cached, err := s.cache.GetSubcardsByParentID(parentID)
 		if err == nil {
 			for _, t := range cached {
 				if !seenIDs[t.ID] {
-					subtasks = append(subtasks, t)
+					subcards = append(subcards, t)
 					seenIDs[t.ID] = true
 				}
 			}
 		}
 	} else {
-		allTasks, err := s.getAllTasksUnlocked()
+		allCards, err := s.getAllCardsUnlocked()
 		if err == nil {
-			for _, t := range allTasks {
+			for _, t := range allCards {
 				if t.ParentID == parentID && !seenIDs[t.ID] {
-					subtasks = append(subtasks, t)
+					subcards = append(subcards, t)
 					seenIDs[t.ID] = true
 				}
 			}
 		}
 	}
 
-	return subtasks, nil
+	return subcards, nil
 }
 
-// ValidateParentID verifies that setting parentID on taskID is valid.
+// ValidateParentID verifies that setting parentID on cardID is valid.
 // It checks parent existence, prevents self-parenting, prevents cycles, and ensures 1-level hierarchy.
-func (s *Store) ValidateParentID(taskID string, parentID string) error {
+func (s *Store) ValidateParentID(cardID string, parentID string) error {
 	if parentID == "" {
 		return nil
 	}
-	if taskID != "" && parentID == taskID {
-		return fmt.Errorf("task cannot be its own parent")
+	if cardID != "" && parentID == cardID {
+		return fmt.Errorf("card cannot be its own parent")
 	}
 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	parentTask, err := s.getTaskMetaByIDUnlocked(parentID)
-	if err != nil || parentTask == nil {
-		return fmt.Errorf("parent task with ID %q not found", parentID)
+	parentCard, err := s.getCardMetaByIDUnlocked(parentID)
+	if err != nil || parentCard == nil {
+		return fmt.Errorf("parent card with ID %q not found", parentID)
 	}
 
-	if parentTask.ParentID != "" {
+	if parentCard.ParentID != "" {
 		return fmt.Errorf(
-			"parent task is already a subtask of another task (multi-level nesting is not supported)",
+			"parent card is already a subcard of another card (multi-level nesting is not supported)",
 		)
 	}
 
-	if taskID != "" {
-		task, err := s.getTaskMetaByIDUnlocked(taskID)
-		if err == nil && task != nil && len(task.Subtasks) > 0 {
-			return fmt.Errorf("task already has subtasks and cannot become a subtask")
+	if cardID != "" {
+		card, err := s.getCardMetaByIDUnlocked(cardID)
+		if err == nil && card != nil && len(card.Subcards) > 0 {
+			return fmt.Errorf("card already has subcards and cannot become a subcard")
 		}
-		subs, err := s.getSubtasksByParentIDUnlocked(taskID)
+		subs, err := s.getSubcardsByParentIDUnlocked(cardID)
 		if err == nil && len(subs) > 0 {
-			return fmt.Errorf("task already has subtasks and cannot become a subtask")
+			return fmt.Errorf("card already has subcards and cannot become a subcard")
 		}
 
 		// Detect cycles by traversing ancestors
 		currID := parentID
 		visited := make(map[string]bool)
 		for currID != "" {
-			if currID == taskID {
+			if currID == cardID {
 				return fmt.Errorf("circular parent-child relationship detected")
 			}
 			if visited[currID] {
@@ -524,7 +524,7 @@ func (s *Store) ValidateParentID(taskID string, parentID string) error {
 			}
 			visited[currID] = true
 
-			p, err := s.getTaskMetaByIDUnlocked(currID)
+			p, err := s.getCardMetaByIDUnlocked(currID)
 			if err != nil || p == nil {
 				break
 			}
@@ -535,14 +535,14 @@ func (s *Store) ValidateParentID(taskID string, parentID string) error {
 	return nil
 }
 
-// GetTaskByID finds a task by its ID.
-func (s *Store) GetTaskByID(id string) (*model.Task, error) {
+// GetCardByID finds a card by its ID.
+func (s *Store) GetCardByID(id string) (*model.Card, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.getTaskByIDUnlocked(id)
+	return s.getCardByIDUnlocked(id)
 }
 
-// GetAllTags returns all unique tags sorted by last_used_at DESC (if cached) or alphabetically across all tasks.
+// GetAllTags returns all unique tags sorted by last_used_at DESC (if cached) or alphabetically across all cards.
 func (s *Store) GetAllTags() ([]string, error) {
 	s.mu.RLock()
 	c := s.cache
@@ -555,12 +555,12 @@ func (s *Store) GetAllTags() ([]string, error) {
 		}
 	}
 
-	tasks, err := s.GetAllTasks()
+	cards, err := s.GetAllCards()
 	if err != nil {
 		return nil, err
 	}
 	tagSet := make(map[string]bool)
-	for _, t := range tasks {
+	for _, t := range cards {
 		for _, tag := range t.Tags {
 			trimmed := strings.TrimSpace(tag)
 			if trimmed != "" {
@@ -576,16 +576,16 @@ func (s *Store) GetAllTags() ([]string, error) {
 	return tags, nil
 }
 
-// SaveTask writes a Task struct to its corresponding Markdown file.
-func (s *Store) SaveTask(task *model.Task) error {
+// SaveCard writes a Card struct to its corresponding Markdown file.
+func (s *Store) SaveCard(card *model.Card) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.saveTaskUnlocked(task)
+	return s.saveCardUnlocked(card)
 }
 
-// UpdateTaskRanks updates only the Rank field of the specified tasks on disk and in cache,
-// preserving each task's Markdown body content and UpdatedAt timestamp.
-func (s *Store) UpdateTaskRanks(ranks map[string]string) error {
+// UpdateCardRanks updates only the Rank field of the specified cards on disk and in cache,
+// preserving each card's Markdown body content and UpdatedAt timestamp.
+func (s *Store) UpdateCardRanks(ranks map[string]string) error {
 	if len(ranks) == 0 {
 		return nil
 	}
@@ -593,102 +593,102 @@ func (s *Store) UpdateTaskRanks(ranks map[string]string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	for taskID, newRank := range ranks {
-		task, err := s.getTaskByIDUnlocked(taskID)
-		if err != nil || task == nil {
+	for cardID, newRank := range ranks {
+		card, err := s.getCardByIDUnlocked(cardID)
+		if err != nil || card == nil {
 			continue
 		}
 
-		if task.Rank == newRank {
+		if card.Rank == newRank {
 			continue
 		}
-		task.Rank = newRank
+		card.Rank = newRank
 
-		content, err := serializeTask(task)
+		content, err := serializeCard(card)
 		if err != nil {
-			return fmt.Errorf("failed to serialize task %s: %w", taskID, err)
+			return fmt.Errorf("failed to serialize card %s: %w", cardID, err)
 		}
-		if err := os.WriteFile(task.FilePath, []byte(content), 0o644); err != nil {
-			return fmt.Errorf("failed to write task file %s: %w", task.FilePath, err)
+		if err := os.WriteFile(card.FilePath, []byte(content), 0o644); err != nil {
+			return fmt.Errorf("failed to write card file %s: %w", card.FilePath, err)
 		}
 		if s.cache != nil {
-			_ = s.cache.UpsertTask(task)
+			_ = s.cache.UpsertCard(card)
 		}
 	}
 
 	return nil
 }
 
-// RebalanceAllRanks reassigns clean, evenly spaced LexoRanks to all tasks per column
+// RebalanceAllRanks reassigns clean, evenly spaced LexoRanks to all cards per column
 // while preserving each column's current order, Markdown body content, and UpdatedAt.
 func (s *Store) RebalanceAllRanks() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	tasks, err := s.getAllTasksUnlocked()
+	cards, err := s.getAllCardsUnlocked()
 	if err != nil {
 		return err
 	}
 
-	byColumn := make(map[string][]*model.Task)
+	byColumn := make(map[string][]*model.Card)
 	columnOrder := make([]string, 0)
-	for _, task := range tasks {
-		if _, exists := byColumn[task.ColumnID]; !exists {
-			columnOrder = append(columnOrder, task.ColumnID)
+	for _, card := range cards {
+		if _, exists := byColumn[card.ColumnID]; !exists {
+			columnOrder = append(columnOrder, card.ColumnID)
 		}
-		byColumn[task.ColumnID] = append(byColumn[task.ColumnID], task)
+		byColumn[card.ColumnID] = append(byColumn[card.ColumnID], card)
 	}
 
 	for _, colID := range columnOrder {
-		colTasks := byColumn[colID]
-		newRanks := lexorank.GenerateRanks(len(colTasks))
-		for i, task := range colTasks {
-			if task.Rank == newRanks[i] {
+		colCards := byColumn[colID]
+		newRanks := lexorank.GenerateRanks(len(colCards))
+		for i, card := range colCards {
+			if card.Rank == newRanks[i] {
 				continue
 			}
-			task.Rank = newRanks[i]
+			card.Rank = newRanks[i]
 
-			content, err := serializeTask(task)
+			content, err := serializeCard(card)
 			if err != nil {
-				return fmt.Errorf("failed to serialize task %s: %w", task.ID, err)
+				return fmt.Errorf("failed to serialize card %s: %w", card.ID, err)
 			}
-			if err := os.WriteFile(task.FilePath, []byte(content), 0o644); err != nil {
-				return fmt.Errorf("failed to write task file %s: %w", task.FilePath, err)
+			if err := os.WriteFile(card.FilePath, []byte(content), 0o644); err != nil {
+				return fmt.Errorf("failed to write card file %s: %w", card.FilePath, err)
 			}
 		}
 	}
 
 	if s.cache != nil {
-		return s.cache.SyncAll(tasks)
+		return s.cache.SyncAll(cards)
 	}
 	return nil
 }
 
-func (s *Store) saveTaskUnlocked(task *model.Task) error {
+func (s *Store) saveCardUnlocked(card *model.Card) error {
 	now := time.Now().UTC()
-	if task.Version < model.CurrentTaskVersion {
-		task.Version = model.CurrentTaskVersion
+	if card.Version < model.CurrentCardVersion {
+		card.Version = model.CurrentCardVersion
 	}
-	if task.CreatedAt.IsZero() {
-		task.CreatedAt = now
+	if card.CreatedAt.IsZero() {
+		card.CreatedAt = now
 	}
-	task.UpdatedAt = now
-	task.Summary = model.GenerateSummary(task.Content)
+	card.UpdatedAt = now
+	card.Summary = model.GenerateSummary(card.Content)
 
-	if task.ID == "" {
-		task.ID = generateUUID()
+	if card.ID == "" {
+		card.ID = generateUUID()
 	}
 
-	for i := range task.CustomFields {
-		if task.CustomFields[i].ID == "" {
-			task.CustomFields[i].ID = generateUUID()
+	for i := range card.CustomFields {
+		if card.CustomFields[i].ID == "" {
+			card.CustomFields[i].ID = generateUUID()
 		}
 	}
 
-	filename := task.FilePath
+	filename := card.FilePath
 	if filename == "" {
 		// YYYYMMDD_HHMMSS_[id_short].md
-		idShort := task.ID
+		idShort := card.ID
 		if len(idShort) > 8 {
 			idShort = idShort[:8]
 		}
@@ -696,29 +696,29 @@ func (s *Store) saveTaskUnlocked(task *model.Task) error {
 			s.dir,
 			fmt.Sprintf("%s_%s.md", now.Format("20060102_150405"), idShort),
 		)
-		task.FilePath = filename
+		card.FilePath = filename
 	}
 
-	content, err := serializeTask(task)
+	content, err := serializeCard(card)
 	if err != nil {
-		return fmt.Errorf("failed to serialize task: %w", err)
+		return fmt.Errorf("failed to serialize card: %w", err)
 	}
 
 	if err := os.WriteFile(filename, []byte(content), 0o644); err != nil {
-		return fmt.Errorf("failed to write task file: %w", err)
+		return fmt.Errorf("failed to write card file: %w", err)
 	}
 
 	if s.cache != nil {
-		_ = s.cache.UpsertTask(task)
+		_ = s.cache.UpsertCard(card)
 	}
 
 	return nil
 }
 
-// SyncParentSubtaskLinks removes taskID from oldParentID's Subtasks (if changed)
-// and appends taskID to newParentID's Subtasks (if non-empty and not already present).
-func (s *Store) SyncParentSubtaskLinks(
-	taskID string,
+// SyncParentSubcardLinks removes cardID from oldParentID's Subcards (if changed)
+// and appends cardID to newParentID's Subcards (if non-empty and not already present).
+func (s *Store) SyncParentSubcardLinks(
+	cardID string,
 	oldParentID string,
 	newParentID string,
 	completed bool,
@@ -731,19 +731,19 @@ func (s *Store) SyncParentSubtaskLinks(
 	defer s.mu.Unlock()
 
 	if oldParentID != "" {
-		if oldParent, err := s.getTaskByIDUnlocked(oldParentID); err == nil && oldParent != nil {
-			var newSubs []model.SubtaskRef
+		if oldParent, err := s.getCardByIDUnlocked(oldParentID); err == nil && oldParent != nil {
+			var newSubs []model.SubcardRef
 			modified := false
-			for _, ref := range oldParent.Subtasks {
-				if ref.ID == taskID {
+			for _, ref := range oldParent.Subcards {
+				if ref.ID == cardID {
 					modified = true
 				} else {
 					newSubs = append(newSubs, ref)
 				}
 			}
 			if modified {
-				oldParent.Subtasks = newSubs
-				if err := s.saveTaskUnlocked(oldParent); err != nil {
+				oldParent.Subcards = newSubs
+				if err := s.saveCardUnlocked(oldParent); err != nil {
 					return err
 				}
 			}
@@ -751,20 +751,20 @@ func (s *Store) SyncParentSubtaskLinks(
 	}
 
 	if newParentID != "" {
-		if newParent, err := s.getTaskByIDUnlocked(newParentID); err == nil && newParent != nil {
+		if newParent, err := s.getCardByIDUnlocked(newParentID); err == nil && newParent != nil {
 			alreadyExists := false
-			for _, ref := range newParent.Subtasks {
-				if ref.ID == taskID {
+			for _, ref := range newParent.Subcards {
+				if ref.ID == cardID {
 					alreadyExists = true
 					break
 				}
 			}
 			if !alreadyExists {
-				newParent.Subtasks = append(newParent.Subtasks, model.SubtaskRef{
-					ID:        taskID,
+				newParent.Subcards = append(newParent.Subcards, model.SubcardRef{
+					ID:        cardID,
 					Completed: completed,
 				})
-				if err := s.saveTaskUnlocked(newParent); err != nil {
+				if err := s.saveCardUnlocked(newParent); err != nil {
 					return err
 				}
 			}
@@ -774,42 +774,42 @@ func (s *Store) SyncParentSubtaskLinks(
 	return nil
 }
 
-// InsertSubtaskLinkAfter inserts newSubtaskID into parentID's Subtasks slice immediately after
-// afterSubtaskID (or appends it if afterSubtaskID is not present).
-func (s *Store) InsertSubtaskLinkAfter(
+// InsertSubcardLinkAfter inserts newSubcardID into parentID's Subcards slice immediately after
+// afterSubcardID (or appends it if afterSubcardID is not present).
+func (s *Store) InsertSubcardLinkAfter(
 	parentID string,
-	afterSubtaskID string,
-	newSubtaskID string,
+	afterSubcardID string,
+	newSubcardID string,
 	completed bool,
 ) error {
-	if parentID == "" || newSubtaskID == "" {
+	if parentID == "" || newSubcardID == "" {
 		return nil
 	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	parent, err := s.getTaskByIDUnlocked(parentID)
+	parent, err := s.getCardByIDUnlocked(parentID)
 	if err != nil || parent == nil {
 		return err
 	}
 
-	for _, ref := range parent.Subtasks {
-		if ref.ID == newSubtaskID {
+	for _, ref := range parent.Subcards {
+		if ref.ID == newSubcardID {
 			return nil
 		}
 	}
 
-	newRef := model.SubtaskRef{
-		ID:        newSubtaskID,
+	newRef := model.SubcardRef{
+		ID:        newSubcardID,
 		Completed: completed,
 	}
 
 	inserted := false
-	updated := make([]model.SubtaskRef, 0, len(parent.Subtasks)+1)
-	for _, ref := range parent.Subtasks {
+	updated := make([]model.SubcardRef, 0, len(parent.Subcards)+1)
+	for _, ref := range parent.Subcards {
 		updated = append(updated, ref)
-		if !inserted && afterSubtaskID != "" && ref.ID == afterSubtaskID {
+		if !inserted && afterSubcardID != "" && ref.ID == afterSubcardID {
 			updated = append(updated, newRef)
 			inserted = true
 		}
@@ -818,46 +818,46 @@ func (s *Store) InsertSubtaskLinkAfter(
 		updated = append(updated, newRef)
 	}
 
-	parent.Subtasks = updated
-	return s.saveTaskUnlocked(parent)
+	parent.Subcards = updated
+	return s.saveCardUnlocked(parent)
 }
 
-// DeleteTask removes the task file with the given ID and any child subtasks.
-func (s *Store) DeleteTask(id string) error {
+// DeleteCard removes the card file with the given ID and any child subcards.
+func (s *Store) DeleteCard(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	task, err := s.getTaskByIDUnlocked(id)
+	card, err := s.getCardByIDUnlocked(id)
 	if err != nil {
 		return err
 	}
 
 	deletedChildIDs := make(map[string]bool)
 
-	// 1. If this task has subtasks, delete child subtasks directly
-	for _, ref := range task.Subtasks {
-		if child, err := s.getTaskMetaByIDUnlocked(ref.ID); err == nil && child != nil {
+	// 1. If this card has subcards, delete child subcards directly
+	for _, ref := range card.Subcards {
+		if child, err := s.getCardMetaByIDUnlocked(ref.ID); err == nil && child != nil {
 			_ = os.Remove(child.FilePath)
 			if s.cache != nil {
-				_ = s.cache.DeleteTask(child.ID)
+				_ = s.cache.DeleteCard(child.ID)
 			}
 			deletedChildIDs[child.ID] = true
 		}
 	}
-	// Fallback for any other child tasks with parent_id == id
+	// Fallback for any other child cards with parent_id == id
 	if s.cache != nil {
-		if legacySubs, err := s.cache.GetSubtasksByParentID(id); err == nil {
+		if legacySubs, err := s.cache.GetSubcardsByParentID(id); err == nil {
 			for _, sub := range legacySubs {
 				if !deletedChildIDs[sub.ID] {
 					_ = os.Remove(sub.FilePath)
-					_ = s.cache.DeleteTask(sub.ID)
+					_ = s.cache.DeleteCard(sub.ID)
 					deletedChildIDs[sub.ID] = true
 				}
 			}
 		}
 	} else {
-		if allTasks, err := s.getAllTasksUnlocked(); err == nil {
-			for _, sub := range allTasks {
+		if allCards, err := s.getAllCardsUnlocked(); err == nil {
+			for _, sub := range allCards {
 				if sub.ParentID == id && !deletedChildIDs[sub.ID] {
 					_ = os.Remove(sub.FilePath)
 					deletedChildIDs[sub.ID] = true
@@ -866,12 +866,12 @@ func (s *Store) DeleteTask(id string) error {
 		}
 	}
 
-	// 2. If this task is a subtask of another parent, remove it from that parent's Subtasks
-	if task.ParentID != "" {
-		if parent, err := s.getTaskByIDUnlocked(task.ParentID); err == nil && parent != nil {
+	// 2. If this card is a subcard of another parent, remove it from that parent's Subcards
+	if card.ParentID != "" {
+		if parent, err := s.getCardByIDUnlocked(card.ParentID); err == nil && parent != nil {
 			modified := false
-			var newSubs []model.SubtaskRef
-			for _, ref := range parent.Subtasks {
+			var newSubs []model.SubcardRef
+			for _, ref := range parent.Subcards {
 				if ref.ID == id {
 					modified = true
 				} else {
@@ -879,54 +879,54 @@ func (s *Store) DeleteTask(id string) error {
 				}
 			}
 			if modified {
-				parent.Subtasks = newSubs
-				_ = s.saveTaskUnlocked(parent)
+				parent.Subcards = newSubs
+				_ = s.saveCardUnlocked(parent)
 			}
 		}
 	}
 
-	if err := os.Remove(task.FilePath); err != nil {
-		return fmt.Errorf("failed to remove task file: %w", err)
+	if err := os.Remove(card.FilePath); err != nil {
+		return fmt.Errorf("failed to remove card file: %w", err)
 	}
 
 	if s.cache != nil {
-		_ = s.cache.DeleteTask(id)
+		_ = s.cache.DeleteCard(id)
 	}
 
 	return nil
 }
 
-// getTaskMetaByIDUnlocked returns task metadata from SQLite cache when available (without reading
+// getCardMetaByIDUnlocked returns card metadata from SQLite cache when available (without reading
 // Markdown body content from disk), falling back to a directory scan when cache is disabled or missed.
-func (s *Store) getTaskMetaByIDUnlocked(id string) (*model.Task, error) {
+func (s *Store) getCardMetaByIDUnlocked(id string) (*model.Card, error) {
 	if s.cache != nil {
-		task, err := s.cache.GetTaskByID(id)
-		if err == nil && task != nil {
-			return task, nil
+		card, err := s.cache.GetCardByID(id)
+		if err == nil && card != nil {
+			return card, nil
 		}
 	}
-	return s.findTaskInDirUnlocked(id)
+	return s.findCardInDirUnlocked(id)
 }
 
-// getTaskByIDUnlocked returns the full task including Markdown body content from disk.
+// getCardByIDUnlocked returns the full card including Markdown body content from disk.
 // When SQLite cache is enabled, it uses the cached FilePath for O(1) file lookup.
-func (s *Store) getTaskByIDUnlocked(id string) (*model.Task, error) {
+func (s *Store) getCardByIDUnlocked(id string) (*model.Card, error) {
 	if s.cache != nil {
-		cachedTask, err := s.cache.GetTaskByID(id)
-		if err == nil && cachedTask != nil && cachedTask.FilePath != "" {
-			if diskTask, readErr := s.readTaskFile(
-				cachedTask.FilePath,
+		cachedCard, err := s.cache.GetCardByID(id)
+		if err == nil && cachedCard != nil && cachedCard.FilePath != "" {
+			if diskCard, readErr := s.readCardFile(
+				cachedCard.FilePath,
 			); readErr == nil &&
-				diskTask != nil &&
-				diskTask.ID == id {
-				return diskTask, nil
+				diskCard != nil &&
+				diskCard.ID == id {
+				return diskCard, nil
 			}
 		}
 	}
-	return s.findTaskInDirUnlocked(id)
+	return s.findCardInDirUnlocked(id)
 }
 
-func (s *Store) findTaskInDirUnlocked(id string) (*model.Task, error) {
+func (s *Store) findCardInDirUnlocked(id string) (*model.Card, error) {
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
 		return nil, err
@@ -936,30 +936,30 @@ func (s *Store) findTaskInDirUnlocked(id string) (*model.Task, error) {
 			continue
 		}
 		path := filepath.Join(s.dir, entry.Name())
-		task, err := s.readTaskFile(path)
-		if err == nil && task.ID == id {
-			return task, nil
+		card, err := s.readCardFile(path)
+		if err == nil && card.ID == id {
+			return card, nil
 		}
 	}
 	return nil, os.ErrNotExist
 }
 
-func (s *Store) readTaskFile(path string) (*model.Task, error) {
+func (s *Store) readCardFile(path string) (*model.Card, error) {
 	cleanPath := filepath.Clean(path)
-	data, err := os.ReadFile(cleanPath) // #nosec G304 -- cleanPath is restricted to task file path
+	data, err := os.ReadFile(cleanPath) // #nosec G304 -- cleanPath is restricted to card file path
 	if err != nil {
 		return nil, err
 	}
 
-	task, err := parseTaskContent(string(data))
+	card, err := parseCardContent(string(data))
 	if err != nil {
 		return nil, err
 	}
-	task.FilePath = path
-	return task, nil
+	card.FilePath = path
+	return card, nil
 }
 
-type legacyTaskV1 struct {
+type legacyCardV1 struct {
 	Version      int                               `yaml:"version"`
 	ID           string                            `yaml:"id"`
 	ParentID     string                            `yaml:"parent_id,omitempty"`
@@ -972,7 +972,7 @@ type legacyTaskV1 struct {
 	CustomFields map[string]model.CustomFieldValue `yaml:"custom_fields,omitempty"`
 }
 
-func parseTaskContent(raw string) (*model.Task, error) {
+func parseCardContent(raw string) (*model.Card, error) {
 	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
 	lines := strings.Split(normalized, "\n")
 	if len(lines) < 3 || strings.TrimSpace(lines[0]) != "---" {
@@ -994,28 +994,28 @@ func parseTaskContent(raw string) (*model.Task, error) {
 	yamlContent := strings.Join(lines[1:endIdx], "\n")
 	bodyContent := strings.Join(lines[endIdx+1:], "\n")
 
-	var task model.Task
-	err := yaml.Unmarshal([]byte(yamlContent), &task)
+	var card model.Card
+	err := yaml.Unmarshal([]byte(yamlContent), &card)
 	if err != nil {
 		// Attempt parsing as legacy v1 (map-based custom fields)
-		var legTask legacyTaskV1
+		var legCard legacyCardV1
 		if legErr := yaml.Unmarshal(
 			[]byte(yamlContent),
-			&legTask,
+			&legCard,
 		); legErr == nil &&
-			legTask.ID != "" {
-			task = model.Task{
-				Version:   model.CurrentTaskVersion,
-				ID:        legTask.ID,
-				ParentID:  legTask.ParentID,
-				Title:     legTask.Title,
-				ColumnID:  legTask.ColumnID,
-				Rank:      legTask.Rank,
-				Tags:      legTask.Tags,
-				CreatedAt: legTask.CreatedAt,
-				UpdatedAt: legTask.UpdatedAt,
+			legCard.ID != "" {
+			card = model.Card{
+				Version:   model.CurrentCardVersion,
+				ID:        legCard.ID,
+				ParentID:  legCard.ParentID,
+				Title:     legCard.Title,
+				ColumnID:  legCard.ColumnID,
+				Rank:      legCard.Rank,
+				Tags:      legCard.Tags,
+				CreatedAt: legCard.CreatedAt,
+				UpdatedAt: legCard.UpdatedAt,
 			}
-			for key, cf := range legTask.CustomFields {
+			for key, cf := range legCard.CustomFields {
 				id := cf.ID
 				if id == "" {
 					id = key
@@ -1032,7 +1032,7 @@ func parseTaskContent(raw string) (*model.Task, error) {
 				if cType == "" {
 					cType = model.FieldTypeText
 				}
-				task.CustomFields = append(task.CustomFields, model.CustomFieldValue{
+				card.CustomFields = append(card.CustomFields, model.CustomFieldValue{
 					ID:      id,
 					FieldID: fieldID,
 					Name:    name,
@@ -1047,18 +1047,18 @@ func parseTaskContent(raw string) (*model.Task, error) {
 		}
 	}
 
-	if task.Version < model.CurrentTaskVersion {
-		task.Version = model.CurrentTaskVersion
+	if card.Version < model.CurrentCardVersion {
+		card.Version = model.CurrentCardVersion
 	}
 
-	task.Content = strings.TrimPrefix(bodyContent, "\n")
-	task.Summary = model.GenerateSummary(task.Content)
-	return &task, nil
+	card.Content = strings.TrimPrefix(bodyContent, "\n")
+	card.Summary = model.GenerateSummary(card.Content)
+	return &card, nil
 }
 
-func serializeTask(t *model.Task) (string, error) {
-	if t.Version < model.CurrentTaskVersion {
-		t.Version = model.CurrentTaskVersion
+func serializeCard(t *model.Card) (string, error) {
+	if t.Version < model.CurrentCardVersion {
+		t.Version = model.CurrentCardVersion
 	}
 	frontmatterBytes, err := yaml.Marshal(t)
 	if err != nil {

@@ -33,9 +33,9 @@ func TestMCPServerTools(t *testing.T) {
 
 	ctx := context.Background()
 
-	// 1. Test create_task tool logic directly via store/server logic
-	createInput := CreateTaskInput{
-		Title:       "MCP Test Task",
+	// 1. Test create_card tool logic directly via store/server logic
+	createInput := CreateCardInput{
+		Title:       "MCP Test Card",
 		Description: "Created via MCP",
 		Status:      "col-todo",
 		Tags:        []string{"mcp", "test"},
@@ -46,22 +46,22 @@ func TestMCPServerTools(t *testing.T) {
 		t.Fatalf("expected non-nil MCP server")
 	}
 
-	// Verify creating task via Store and listing tasks via get_tasks logic
-	tasksBefore, err := store.GetAllTasks()
-	if err != nil || len(tasksBefore) != 0 {
-		t.Fatalf("expected 0 tasks, got %d", len(tasksBefore))
+	// Verify creating card via Store and listing cards via get_cards logic
+	cardsBefore, err := store.GetAllCards()
+	if err != nil || len(cardsBefore) != 0 {
+		t.Fatalf("expected 0 cards, got %d", len(cardsBefore))
 	}
 
-	// Test store operation matching MCP create_task handler
-	t1, err := store.GetAllTasks()
+	// Test store operation matching MCP create_card handler
+	t1, err := store.GetAllCards()
 	if err != nil {
-		t.Fatalf("failed to get tasks: %v", err)
+		t.Fatalf("failed to get cards: %v", err)
 	}
 	if len(t1) != 0 {
-		t.Fatalf("expected 0 tasks initially")
+		t.Fatalf("expected 0 cards initially")
 	}
 
-	// Create task directly to verify store & server integration
+	// Create card directly to verify store & server integration
 	_ = createInput
 	_ = ctx
 }
@@ -145,7 +145,7 @@ func TestMCPClientListTools(t *testing.T) {
 	}
 }
 
-func TestMCPGetTasksFiltering(t *testing.T) {
+func TestMCPGetCardsFiltering(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
@@ -164,10 +164,10 @@ func TestMCPGetTasksFiltering(t *testing.T) {
 		t.Fatalf("failed to save config: %v", err)
 	}
 
-	_ = store.SaveTask(&model.Task{Title: "Visible Task", ColumnID: "col-todo", Rank: "0|a"})
-	_ = store.SaveTask(&model.Task{Title: "Hidden Task", ColumnID: "col-hidden", Rank: "0|b"})
-	_ = store.SaveTask(&model.Task{Title: "Archived Task", ColumnID: "col-archived", Rank: "0|c"})
-	_ = store.SaveTask(&model.Task{Title: "Deleted Col Task", ColumnID: "col-deleted", Rank: "0|d"})
+	_ = store.SaveCard(&model.Card{Title: "Visible Card", ColumnID: "col-todo", Rank: "0|a"})
+	_ = store.SaveCard(&model.Card{Title: "Hidden Card", ColumnID: "col-hidden", Rank: "0|b"})
+	_ = store.SaveCard(&model.Card{Title: "Archived Card", ColumnID: "col-archived", Rank: "0|c"})
+	_ = store.SaveCard(&model.Card{Title: "Deleted Col Card", ColumnID: "col-deleted", Rank: "0|d"})
 
 	cacheDBPath := filepath.Join(tempDir, "cache.db")
 	sqliteCache, err := cache.NewSQLiteCache(cacheDBPath)
@@ -203,94 +203,94 @@ func TestMCPGetTasksFiltering(t *testing.T) {
 	}
 	defer func() { _ = session.Close() }()
 
-	// 1. get_tasks includes visible and temporarily hidden (active) columns, excludes archived & deleted
+	// 1. get_cards includes visible and temporarily hidden (active) columns, excludes archived & deleted
 	res, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "get_tasks",
+		Name: "get_cards",
 	})
 	if err != nil {
-		t.Fatalf("CallTool get_tasks failed: %v", err)
+		t.Fatalf("CallTool get_cards failed: %v", err)
 	}
 
-	var output GetTasksOutput
+	var output GetCardsOutput
 	data, _ := json.Marshal(res.StructuredContent)
 	_ = json.Unmarshal(data, &output)
 
-	if len(output.Tasks) != 2 {
+	if len(output.Cards) != 2 {
 		t.Fatalf(
-			"expected 2 active tasks in get_tasks output, got %d: %+v",
-			len(output.Tasks),
-			output.Tasks,
+			"expected 2 active cards in get_cards output, got %d: %+v",
+			len(output.Cards),
+			output.Cards,
 		)
 	}
 	titles := map[string]bool{}
-	for _, task := range output.Tasks {
-		titles[task.Title] = true
+	for _, card := range output.Cards {
+		titles[card.Title] = true
 	}
-	if !titles["Visible Task"] || !titles["Hidden Task"] {
-		t.Errorf("expected Visible Task and Hidden Task, got %+v", titles)
+	if !titles["Visible Card"] || !titles["Hidden Card"] {
+		t.Errorf("expected Visible Card and Hidden Card, got %+v", titles)
 	}
 
-	// 2. get_tasks with explicit archived status returns empty
+	// 2. get_cards with explicit archived status returns empty
 	resArchived, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name:      "get_tasks",
+		Name:      "get_cards",
 		Arguments: map[string]any{"status": "col-archived"},
 	})
 	if err != nil {
-		t.Fatalf("CallTool get_tasks(col-archived) failed: %v", err)
+		t.Fatalf("CallTool get_cards(col-archived) failed: %v", err)
 	}
-	var archivedOut GetTasksOutput
+	var archivedOut GetCardsOutput
 	aData, _ := json.Marshal(resArchived.StructuredContent)
 	_ = json.Unmarshal(aData, &archivedOut)
-	if len(archivedOut.Tasks) != 0 {
-		t.Errorf("expected 0 tasks for archived status, got %d", len(archivedOut.Tasks))
+	if len(archivedOut.Cards) != 0 {
+		t.Errorf("expected 0 cards for archived status, got %d", len(archivedOut.Cards))
 	}
 
-	// 3. get_tasks with explicit hidden status returns the hidden column's active task
+	// 3. get_cards with explicit hidden status returns the hidden column's active card
 	resHidden, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name:      "get_tasks",
+		Name:      "get_cards",
 		Arguments: map[string]any{"status": "col-hidden"},
 	})
 	if err != nil {
-		t.Fatalf("CallTool get_tasks(col-hidden) failed: %v", err)
+		t.Fatalf("CallTool get_cards(col-hidden) failed: %v", err)
 	}
-	var hiddenOut GetTasksOutput
+	var hiddenOut GetCardsOutput
 	hData, _ := json.Marshal(resHidden.StructuredContent)
 	_ = json.Unmarshal(hData, &hiddenOut)
-	if len(hiddenOut.Tasks) != 1 || hiddenOut.Tasks[0].Title != "Hidden Task" {
-		t.Errorf("expected Hidden Task for col-hidden, got %+v", hiddenOut.Tasks)
+	if len(hiddenOut.Cards) != 1 || hiddenOut.Cards[0].Title != "Hidden Card" {
+		t.Errorf("expected Hidden Card for col-hidden, got %+v", hiddenOut.Cards)
 	}
 
-	// 4. search_tasks_fts finds Hidden Task and excludes Archived Task
+	// 4. search_cards_fts finds Hidden Card and excludes Archived Card
 	resSearchHidden, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name:      "search_tasks_fts",
+		Name:      "search_cards_fts",
 		Arguments: map[string]any{"query": "Hidden"},
 	})
 	if err != nil {
-		t.Fatalf("search_tasks_fts(Hidden) failed: %v", err)
+		t.Fatalf("search_cards_fts(Hidden) failed: %v", err)
 	}
-	var shOut SearchTasksOutput
+	var shOut SearchCardsOutput
 	shData, _ := json.Marshal(resSearchHidden.StructuredContent)
 	_ = json.Unmarshal(shData, &shOut)
-	if len(shOut.Tasks) != 1 || shOut.Tasks[0].Title != "Hidden Task" {
-		t.Errorf("expected search_tasks_fts to find Hidden Task, got %+v", shOut.Tasks)
+	if len(shOut.Cards) != 1 || shOut.Cards[0].Title != "Hidden Card" {
+		t.Errorf("expected search_cards_fts to find Hidden Card, got %+v", shOut.Cards)
 	}
 
 	resSearchArchived, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name:      "search_tasks_fts",
+		Name:      "search_cards_fts",
 		Arguments: map[string]any{"query": "Archived"},
 	})
 	if err != nil {
-		t.Fatalf("search_tasks_fts(Archived) failed: %v", err)
+		t.Fatalf("search_cards_fts(Archived) failed: %v", err)
 	}
-	var saOut SearchTasksOutput
+	var saOut SearchCardsOutput
 	saData, _ := json.Marshal(resSearchArchived.StructuredContent)
 	_ = json.Unmarshal(saData, &saOut)
-	if len(saOut.Tasks) != 0 {
-		t.Errorf("expected search_tasks_fts to exclude Archived Task, got %+v", saOut.Tasks)
+	if len(saOut.Cards) != 0 {
+		t.Errorf("expected search_cards_fts to exclude Archived Card, got %+v", saOut.Cards)
 	}
 }
 
-func TestMCPSubtasks(t *testing.T) {
+func TestMCPSubcards(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
@@ -320,80 +320,80 @@ func TestMCPSubtasks(t *testing.T) {
 	}
 	defer func() { _ = session.Close() }()
 
-	// 1. Create parent task via create_task
+	// 1. Create parent card via create_card
 	resCreateParent, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "create_task",
+		Name: "create_card",
 		Arguments: map[string]any{
-			"title":  "Parent Task MCP",
+			"title":  "Parent Card MCP",
 			"status": "col-todo",
 		},
 	})
 	if err != nil {
-		t.Fatalf("create_task failed: %v", err)
+		t.Fatalf("create_card failed: %v", err)
 	}
-	var parentTask model.Task
+	var parentCard model.Card
 	pData, _ := json.Marshal(resCreateParent.StructuredContent)
-	_ = json.Unmarshal(pData, &parentTask)
+	_ = json.Unmarshal(pData, &parentCard)
 
-	if parentTask.ID == "" {
-		t.Fatalf("expected parent task ID to be generated")
+	if parentCard.ID == "" {
+		t.Fatalf("expected parent card ID to be generated")
 	}
 
-	// 2. Create subtask via create_task with parent_id
+	// 2. Create subcard via create_card with parent_id
 	resCreateSub, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "create_task",
+		Name: "create_card",
 		Arguments: map[string]any{
-			"parent_id": parentTask.ID,
-			"title":     "Subtask MCP",
+			"parent_id": parentCard.ID,
+			"title":     "Subcard MCP",
 			"status":    "col-todo",
 		},
 	})
 	if err != nil {
-		t.Fatalf("create_task subtask failed: %v", err)
+		t.Fatalf("create_card subcard failed: %v", err)
 	}
-	var subTask model.Task
+	var subCard model.Card
 	sData, _ := json.Marshal(resCreateSub.StructuredContent)
-	_ = json.Unmarshal(sData, &subTask)
+	_ = json.Unmarshal(sData, &subCard)
 
-	if subTask.ParentID != parentTask.ID {
-		t.Errorf("expected subtask parent_id %s, got %s", parentTask.ID, subTask.ParentID)
+	if subCard.ParentID != parentCard.ID {
+		t.Errorf("expected subcard parent_id %s, got %s", parentCard.ID, subCard.ParentID)
 	}
 
-	// 3. get_tasks (default: include_subtasks false) should return 1 root task
+	// 3. get_cards (default: include_subcards false) should return 1 root card
 	resGetRoot, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "get_tasks",
+		Name: "get_cards",
 	})
 	if err != nil {
-		t.Fatalf("get_tasks failed: %v", err)
+		t.Fatalf("get_cards failed: %v", err)
 	}
-	var outRoot GetTasksOutput
+	var outRoot GetCardsOutput
 	rData, _ := json.Marshal(resGetRoot.StructuredContent)
 	_ = json.Unmarshal(rData, &outRoot)
 
-	if len(outRoot.Tasks) != 1 || outRoot.Tasks[0].ID != parentTask.ID {
-		t.Errorf("expected 1 root task, got %+v", outRoot.Tasks)
+	if len(outRoot.Cards) != 1 || outRoot.Cards[0].ID != parentCard.ID {
+		t.Errorf("expected 1 root card, got %+v", outRoot.Cards)
 	}
 
-	// 4. get_tasks with parent_id should return the subtask
+	// 4. get_cards with parent_id should return the subcard
 	resGetSubs, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "get_tasks",
+		Name: "get_cards",
 		Arguments: map[string]any{
-			"parent_id": parentTask.ID,
+			"parent_id": parentCard.ID,
 		},
 	})
 	if err != nil {
-		t.Fatalf("get_tasks with parent_id failed: %v", err)
+		t.Fatalf("get_cards with parent_id failed: %v", err)
 	}
-	var outSubs GetTasksOutput
+	var outSubs GetCardsOutput
 	subOutData, _ := json.Marshal(resGetSubs.StructuredContent)
 	_ = json.Unmarshal(subOutData, &outSubs)
 
-	if len(outSubs.Tasks) != 1 || outSubs.Tasks[0].ID != subTask.ID {
-		t.Errorf("expected 1 subtask, got %+v", outSubs.Tasks)
+	if len(outSubs.Cards) != 1 || outSubs.Cards[0].ID != subCard.ID {
+		t.Errorf("expected 1 subcard, got %+v", outSubs.Cards)
 	}
 }
 
-func TestMCPSearchTasksCustomFields(t *testing.T) {
+func TestMCPSearchCardsCustomFields(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
@@ -407,8 +407,8 @@ func TestMCPSearchTasksCustomFields(t *testing.T) {
 	defer func() { _ = sqliteCache.Close() }()
 	store.SetCache(sqliteCache)
 
-	task := &model.Task{
-		Title:    "MCP Custom Field Task",
+	card := &model.Card{
+		Title:    "MCP Custom Field Card",
 		ColumnID: "col-todo",
 		Rank:     "0|a",
 		CustomFields: []model.CustomFieldValue{
@@ -421,8 +421,8 @@ func TestMCPSearchTasksCustomFields(t *testing.T) {
 			},
 		},
 	}
-	if err := store.SaveTask(task); err != nil {
-		t.Fatalf("failed to save task: %v", err)
+	if err := store.SaveCard(card); err != nil {
+		t.Fatalf("failed to save card: %v", err)
 	}
 
 	mcpSrv, err := NewMCPServer(store, search.NewEngine(sqliteCache))
@@ -449,25 +449,25 @@ func TestMCPSearchTasksCustomFields(t *testing.T) {
 	defer func() { _ = session.Close() }()
 
 	res, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "search_tasks_fts",
+		Name: "search_cards_fts",
 		Arguments: map[string]any{
 			"query": "鈴木一郎",
 		},
 	})
 	if err != nil {
-		t.Fatalf("search_tasks_fts failed: %v", err)
+		t.Fatalf("search_cards_fts failed: %v", err)
 	}
 
-	var output SearchTasksOutput
+	var output SearchCardsOutput
 	data, _ := json.Marshal(res.StructuredContent)
 	_ = json.Unmarshal(data, &output)
 
-	if len(output.Tasks) != 1 || output.Tasks[0].ID != task.ID {
-		t.Errorf("expected task %s from search_tasks_fts, got %+v", task.ID, output.Tasks)
+	if len(output.Cards) != 1 || output.Cards[0].ID != card.ID {
+		t.Errorf("expected card %s from search_cards_fts, got %+v", card.ID, output.Cards)
 	}
 }
 
-func TestMCPSubtaskSyncAndContentPreservationWithCache(t *testing.T) {
+func TestMCPSubcardSyncAndContentPreservationWithCache(t *testing.T) {
 	tempDir := t.TempDir()
 	store, err := markdown.NewStore(tempDir)
 	if err != nil {
@@ -506,7 +506,7 @@ func TestMCPSubtaskSyncAndContentPreservationWithCache(t *testing.T) {
 
 	// 1. Create parent with description
 	resParent, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "create_task",
+		Name: "create_card",
 		Arguments: map[string]any{
 			"title":       "Parent With Body",
 			"description": "Parent body content must stay intact",
@@ -514,15 +514,15 @@ func TestMCPSubtaskSyncAndContentPreservationWithCache(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("create_task parent failed: %v", err)
+		t.Fatalf("create_card parent failed: %v", err)
 	}
-	var parent model.Task
+	var parent model.Card
 	pBytes, _ := json.Marshal(resParent.StructuredContent)
 	_ = json.Unmarshal(pBytes, &parent)
 
-	// 2. Create subtask via MCP -> parent.Subtasks must be synced AND parent.Content preserved
+	// 2. Create subcard via MCP -> parent.Subcards must be synced AND parent.Content preserved
 	resSub, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "create_task",
+		Name: "create_card",
 		Arguments: map[string]any{
 			"title":     "Child Via MCP",
 			"parent_id": parent.ID,
@@ -530,41 +530,41 @@ func TestMCPSubtaskSyncAndContentPreservationWithCache(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("create_task child failed: %v", err)
+		t.Fatalf("create_card child failed: %v", err)
 	}
-	var child model.Task
+	var child model.Card
 	cBytes, _ := json.Marshal(resSub.StructuredContent)
 	_ = json.Unmarshal(cBytes, &child)
 
-	reloadedParent, err := store.GetTaskByID(parent.ID)
+	reloadedParent, err := store.GetCardByID(parent.ID)
 	if err != nil {
-		t.Fatalf("GetTaskByID parent failed: %v", err)
+		t.Fatalf("GetCardByID parent failed: %v", err)
 	}
-	if len(reloadedParent.Subtasks) != 1 || reloadedParent.Subtasks[0].ID != child.ID {
+	if len(reloadedParent.Subcards) != 1 || reloadedParent.Subcards[0].ID != child.ID {
 		t.Fatalf(
-			"expected parent.Subtasks to include child %s, got %+v",
+			"expected parent.Subcards to include child %s, got %+v",
 			child.ID,
-			reloadedParent.Subtasks,
+			reloadedParent.Subcards,
 		)
 	}
 	if reloadedParent.Content != "Parent body content must stay intact" {
 		t.Fatalf("expected parent content preserved, got %q", reloadedParent.Content)
 	}
 
-	// 3. update_task_status on parent must preserve parent.Content
+	// 3. update_card_status on parent must preserve parent.Content
 	_, err = session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "update_task_status",
+		Name: "update_card_status",
 		Arguments: map[string]any{
-			"task_id":    parent.ID,
+			"card_id":    parent.ID,
 			"new_status": "col-in-progress",
 		},
 	})
 	if err != nil {
-		t.Fatalf("update_task_status failed: %v", err)
+		t.Fatalf("update_card_status failed: %v", err)
 	}
-	reloadedParentAfterMove, err := store.GetTaskByID(parent.ID)
+	reloadedParentAfterMove, err := store.GetCardByID(parent.ID)
 	if err != nil {
-		t.Fatalf("GetTaskByID parent after move failed: %v", err)
+		t.Fatalf("GetCardByID parent after move failed: %v", err)
 	}
 	if reloadedParentAfterMove.Content != "Parent body content must stay intact" {
 		t.Fatalf(
@@ -574,7 +574,7 @@ func TestMCPSubtaskSyncAndContentPreservationWithCache(t *testing.T) {
 	}
 }
 
-func TestMCPSubtaskEmptyColumnBehavior(t *testing.T) {
+func TestMCPSubcardEmptyColumnBehavior(t *testing.T) {
 	tmpDir := t.TempDir()
 	store, err := markdown.NewStore(tmpDir)
 	if err != nil {
@@ -606,81 +606,81 @@ func TestMCPSubtaskEmptyColumnBehavior(t *testing.T) {
 	}
 	defer func() { _ = session.Close() }()
 
-	// 1. Creating a root task without status fails
+	// 1. Creating a root card without status fails
 	resNoStatus, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "create_task",
+		Name: "create_card",
 		Arguments: map[string]any{
 			"title": "Root Without Status",
 		},
 	})
 	if err == nil && (resNoStatus == nil || !resNoStatus.IsError) {
-		t.Fatalf("expected error creating root task without status, got result=%+v", resNoStatus)
+		t.Fatalf("expected error creating root card without status, got result=%+v", resNoStatus)
 	}
 
 	// 2. Create parent with explicit status
 	resParent, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "create_task",
+		Name: "create_card",
 		Arguments: map[string]any{
 			"title":  "Parent For Empty Sub",
 			"status": "col-todo",
 		},
 	})
 	if err != nil || resParent.IsError {
-		t.Fatalf("create_task parent failed: err=%v res=%+v", err, resParent)
+		t.Fatalf("create_card parent failed: err=%v res=%+v", err, resParent)
 	}
-	var parent model.Task
+	var parent model.Card
 	pBytes, _ := json.Marshal(resParent.StructuredContent)
 	_ = json.Unmarshal(pBytes, &parent)
 
-	// 3. Create subtask without status -> succeeds with empty ColumnID
+	// 3. Create subcard without status -> succeeds with empty ColumnID
 	resSub, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "create_task",
+		Name: "create_card",
 		Arguments: map[string]any{
 			"title":     "NeedleEmptyColSubMCP",
 			"parent_id": parent.ID,
 		},
 	})
 	if err != nil || resSub.IsError {
-		t.Fatalf("create_task subtask without status failed: err=%v res=%+v", err, resSub)
+		t.Fatalf("create_card subcard without status failed: err=%v res=%+v", err, resSub)
 	}
-	var sub model.Task
+	var sub model.Card
 	sBytes, _ := json.Marshal(resSub.StructuredContent)
 	_ = json.Unmarshal(sBytes, &sub)
 	if sub.ColumnID != "" {
-		t.Fatalf("expected empty ColumnID for subtask, got %q", sub.ColumnID)
+		t.Fatalf("expected empty ColumnID for subcard, got %q", sub.ColumnID)
 	}
 
-	// 4. get_tasks with include_subtasks=true includes empty-column subtask
+	// 4. get_cards with include_subcards=true includes empty-column subcard
 	resGet, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "get_tasks",
+		Name: "get_cards",
 		Arguments: map[string]any{
-			"include_subtasks": true,
+			"include_subcards": true,
 		},
 	})
 	if err != nil || resGet.IsError {
-		t.Fatalf("get_tasks failed: err=%v res=%+v", err, resGet)
+		t.Fatalf("get_cards failed: err=%v res=%+v", err, resGet)
 	}
-	var out GetTasksOutput
+	var out GetCardsOutput
 	gBytes, _ := json.Marshal(resGet.StructuredContent)
 	_ = json.Unmarshal(gBytes, &out)
-	if len(out.Tasks) != 2 {
-		t.Fatalf("expected 2 tasks (parent + empty-col subtask), got %d", len(out.Tasks))
+	if len(out.Cards) != 2 {
+		t.Fatalf("expected 2 cards (parent + empty-col subcard), got %d", len(out.Cards))
 	}
 
-	// 5. search_tasks_fts finds empty-column subtask whose parent is visible
+	// 5. search_cards_fts finds empty-column subcard whose parent is visible
 	resSearch, err := session.CallTool(ctx, &mcpSDK.CallToolParams{
-		Name: "search_tasks_fts",
+		Name: "search_cards_fts",
 		Arguments: map[string]any{
 			"query": "NeedleEmptyColSubMCP",
 		},
 	})
 	if err != nil || resSearch.IsError {
-		t.Fatalf("search_tasks_fts failed: err=%v res=%+v", err, resSearch)
+		t.Fatalf("search_cards_fts failed: err=%v res=%+v", err, resSearch)
 	}
-	var sOut SearchTasksOutput
+	var sOut SearchCardsOutput
 	seBytes, _ := json.Marshal(resSearch.StructuredContent)
 	_ = json.Unmarshal(seBytes, &sOut)
-	if len(sOut.Tasks) != 1 || sOut.Tasks[0].ID != sub.ID {
-		t.Fatalf("expected search_tasks_fts to return subtask %s, got %+v", sub.ID, sOut.Tasks)
+	if len(sOut.Cards) != 1 || sOut.Cards[0].ID != sub.ID {
+		t.Fatalf("expected search_cards_fts to return subcard %s, got %+v", sub.ID, sOut.Cards)
 	}
 }

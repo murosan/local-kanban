@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChecklistItem } from "../types/task";
+import type { ChecklistItem } from "../types/card";
 import { normalizeChecklistItems } from "./checklistField";
 import { moveItemByOffset, reorderItemsById } from "./reorder";
 

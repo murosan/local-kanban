@@ -8,7 +8,7 @@
 
 ## 1. システム概要 & コンセプト
 
-`LocalKanban` は、ローカルのMarkdownファイル群をマスタデータ（SSOT: Single Source of Truth）とし、AIエージェント（MCP: Model Context Protocol）やOS・外部ツールとの高度な連携を備えた、開発者向けの超高速タスク管理ツールです。
+`LocalKanban` は、ローカルのMarkdownファイル群をマスタデータ（SSOT: Single Source of Truth）とし、AIエージェント（MCP: Model Context Protocol）やOS・外部ツールとの高度な連携を備えた、開発者向けの超高速カード管理ツールです。
 
 本仕様では、開発・保守コストとシステムのシンプルさを最大化するため、**「シンプルなGo Local Webサーバー ＋ React SPA (リロードボタン同期)」** の構成を採用します。
 
@@ -42,7 +42,7 @@
    * Gitによるバージョン管理やDIFFの確認、エディタ（VSCode, Obsidian, Neovim等）での直接書き換えが自由自在。
 2. **AI-Native (AIエージェントによるネイティブ操作):**
    * Model Context Protocol (MCP) サーバーをアプリ内に標準実装（stdio および HTTP/SSE 双方に対応）。
-   * Cursor, Claude Desktop, Auto-GPT等のAIツールが直接カンバンボードのタスクを参照・追加・ステータス更新可能。
+   * Cursor, Claude Desktop, Auto-GPT等のAIツールが直接カンバンボードのカードを参照・追加・ステータス更新可能。
 3. **Simple & Robust (超シンプル・高堅牢):**
    * WebSocketなどの常時接続・複雑なステート管理を排除し、純粋なREST APIと手動リロード / ウインドウフォーカス時自動更新で動作。
    * SQLite FTS5 および LIKE クエリによる高速なハイブリッド全文検索。
@@ -72,7 +72,7 @@
 * **ファイル名:** `YYYYMMDD_HHMMSS_[slug].md` または `[UUID].md` （衝突を防ぐユニーク識別子）。
 * **データ形式:** YAML Frontmatter + Markdown Body
 
-#### 構造例 (`tasks/20260728_c8f39b1a.md`)
+#### 構造例 (`cards/20260728_c8f39b1a.md`)
 
 ```markdown
 ---
@@ -84,16 +84,16 @@ tags:
   - "backend"
   - "go"
   - "auth"
-subtasks:
-  - id: "subtask-1-uuid"
+subcards:
+  - id: "subcard-1-uuid"
     completed: true
-  - id: "subtask-2-uuid"
+  - id: "subcard-2-uuid"
     completed: false
 created_at: 2026-07-28T19:00:00Z
 updated_at: 2026-07-28T19:30:00Z
 ---
 
-## タスク詳細
+## カード詳細
 - [ ] JWTの検証ミドルウェアの作成
 - [ ] クッキーベースへの移行検証
 
@@ -113,10 +113,10 @@ APIの認可エラーが出る件について、チーム内での疎通確認�
 アプリケーション起動時およびファイル更新時に高速アクセス・検索用インデックスとしてSQLiteへ非同期同期されます。
 
 ```sql
--- タスクテーブル
-CREATE TABLE IF NOT EXISTS tasks (
+-- カードテーブル
+CREATE TABLE IF NOT EXISTS cards (
     id TEXT PRIMARY KEY,
-    parent_id TEXT,        -- 親タスクID（後方互換用）
+    parent_id TEXT,        -- 親カードID（後方互換用）
     title TEXT NOT NULL,
     column_id TEXT NOT NULL,
     rank TEXT NOT NULL,
@@ -126,16 +126,16 @@ CREATE TABLE IF NOT EXISTS tasks (
     file_path TEXT UNIQUE NOT NULL,
     custom_fields TEXT,    -- JSONオブジェクト文字列
     summary TEXT,
-    subtasks TEXT          -- JSON配列文字列 e.g. '[{"id":"sub-1","completed":true}]'
+    subcards TEXT          -- JSON配列文字列 e.g. '[{"id":"sub-1","completed":true}]'
 );
 
 -- インデックス
-CREATE INDEX IF NOT EXISTS idx_tasks_column_rank ON tasks(column_id, rank);
-CREATE INDEX IF NOT EXISTS idx_tasks_updated_at ON tasks(updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_tasks_parent_id ON tasks(parent_id);
+CREATE INDEX IF NOT EXISTS idx_cards_column_rank ON cards(column_id, rank);
+CREATE INDEX IF NOT EXISTS idx_cards_updated_at ON cards(updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cards_parent_id ON cards(parent_id);
 
 -- 全文検索用 FTS5 テーブル
-CREATE VIRTUAL TABLE IF NOT EXISTS tasks_fts USING fts5(
+CREATE VIRTUAL TABLE IF NOT EXISTS cards_fts USING fts5(
     id UNINDEXED,
     title,
     content,
@@ -152,9 +152,9 @@ CREATE VIRTUAL TABLE IF NOT EXISTS tasks_fts USING fts5(
 ### 4.1. カンバンボード画面（メインUI / PWA）
 
 1. **動的ボード・カラム & ステータスマスター独立カスタマイズ:**
-   * **ステータスマスター分離:** タスク状態（Status）をマスターとして独立定義。ユーザーが任意のステータス（例: `Backlog`, `Testing`, `Blocked` 等）を自由に追加・編集・削除可能。
+   * **ステータスマスター分離:** カード状態（Status）をマスターとして独立定義。ユーザーが任意のステータス（例: `Backlog`, `Testing`, `Blocked` 等）を自由に追加・編集・削除可能。
    * **カラム定義:** 設定ファイル (`.kanban_config.json`) 内のカラム定義に基づきボードを生成。カラムはステータスマスターより任意のステータスを紐づけて配置。
-   * **順序入れ替え・削除・非表示:** 設定モーダルから直感的に並び替え、削除、および非表示 (`visible: false`) をトグル切替可能。削除時は所属タスクを安全な代替ステータスへ自動移管。
+   * **順序入れ替え・削除・非表示:** 設定モーダルから直感的に並び替え、削除、および非表示 (`visible: false`) をトグル切替可能。削除時は所属カードを安全な代替ステータスへ自動移管。
 2. **多言語 (i18n) 対応:**
    * **日本語 (`ja`) / 英語 (`en`) 完全対応:** アプリ全体のUIテキスト、ヘッダー、検索プレースホルダー、モーダル、ボタンをワンクリックで切替可能。
    * **言語永続化:** 選択された言語情報は `localStorage` および設定ファイル `.kanban_config.json` に自動保存。
@@ -169,13 +169,13 @@ CREATE VIRTUAL TABLE IF NOT EXISTS tasks_fts USING fts5(
    * **テーマ設定ボタン (`Theme`):** テーマ変更モーダルの呼び出し。
    * **ボード設定ボタン (`Board Config`):** カラムおよびステータスマスター設定モーダルの呼び出し。
    * **リロードボタン (`Reload / Sync`):** 最新データの取得・再描画。
-   * 新規作成ボタン (`+ New Task`)
-6. **サブカード（サブタスク）親子管理 (親タスクSSOT管理):**
-   * **親タスクによる状態・順序管理:** 親タスクが `subtasks: [{ id, completed }]` 配列を保持し、サブタスクの所属関係・並び順・チェック状態（完了フラグ）のSSOT（Single Source of Truth）となります。
-   * **カラム非依存:** サブタスクのチェック状態はカラム名やカラム位置（最後のカラム等）に依存せず、親タスクの `completed` フラグのみで管理されます。サブタスクがカラム移動してもチェック状態は保持され、チェックしてもカラムは自動変更されません。
+   * 新規作成ボタン (`+ New Card`)
+6. **サブカード親子管理 (親カードSSOT管理):**
+   * **親カードによる状態・順序管理:** 親カードが `subcards: [{ id, completed }]` 配列を保持し、サブカードの所属関係・並び順・チェック状態（完了フラグ）のSSOT（Single Source of Truth）となります。
+   * **カラム非依存:** サブカードのチェック状態はカラム名やカラム位置（最後のカラム等）に依存せず、親カードの `completed` フラグのみで管理されます。サブカードがカラム移動してもチェック状態は保持され、チェックしてもカラムは自動変更されません。
    * **ボードカード上の表示:** 親カードに進捗バッジ（例: `✓ 2/4`）とプログレスバー、折りたたみ展開（アコーディオン）を表示。展開時にチェックボックスでのクイック完了切り替えやインライン追加が可能。
-   * **モーダル管理:** 詳細モーダル内に「サブタスク」セクションを設置。連続追加、完了切り替え、D&D並び替え、親タスクへのパンくずリンク、サブタスク詳細の直接編集に対応。
-   * **カスケード削除:** 親タスク削除時に紐づく子タスクのMarkdownファイルも自動的に連動削除。子タスク削除時は親タスクの `subtasks` リストから安全に除外。7. **PWA (Progressive Web App) 対応:**
+   * **モーダル管理:** 詳細モーダル内に「サブカード」セクションを設置。連続追加、完了切り替え、D&D並び替え、親カードへのパンくずリンク、サブカード詳細の直接編集に対応。
+   * **カスケード削除:** 親カード削除時に紐づく子カードのMarkdownファイルも自動的に連動削除。子カード削除時は親カードの `subcards` リストから安全に除外。7. **PWA (Progressive Web App) 対応:**
    * Chrome/Safariから「アプリとしてインストール」可能。
 
 ### 4.2. ローカルファイル同期メカニズム
@@ -194,7 +194,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS tasks_fts USING fts5(
 ### 4.3. 高速検索 & インデックス機能
 
 1. **リアルタイムハイブリッド全文検索 (SQLite FTS5 + LIKE):**
-   * REST API (`GET /api/tasks?q=...`) 経由で SQLite FTS5 および LIKE クエリによる高速全文検索を提供。
+   * REST API (`GET /api/cards?q=...`) 経由で SQLite FTS5 および LIKE クエリによる高速全文検索を提供。
    * 通常キーワードは FTS5 全文検索インデックスでミリ秒単位のレスポンスを実現し、1〜2文字の日本語短語等は LIKE フォールバック検索で漏れなく検索。
 
 ### 4.4. MCP (Model Context Protocol) サーバー機能
@@ -209,17 +209,17 @@ CREATE VIRTUAL TABLE IF NOT EXISTS tasks_fts USING fts5(
 
 | Tool 名 | 説明 | 引数 (Parameters) |
 | :--- | :--- | :--- |
-| `get_tasks` | 指定されたステータス、タグ、親タスクのタスク一覧を取得 | `status` (string, optional), `tag` (string, optional), `parent_id` (string, optional), `include_subtasks` (boolean, optional), `limit` (number, optional) |
-| `create_task` | 新規タスク（Markdownファイル）を作成 | `title` (string, required), `description` (string, optional), `status` (string, optional), `parent_id` (string, optional), `tags` (array of string, optional) |
-| `update_task_status` | 指定タスクのステータスとRankを更新 | `task_id` (string, required), `new_status` (string, required), `target_rank` (string, optional) |
-| `update_task` | 指定タスクの各種フィールド（タイトル、本文、ステータス、タグ、カスタムフィールド、親タスク等）を更新 | `task_id` (string, required), `title` (string, optional), `description` (string, optional), `status` (string, optional), `parent_id` (string, optional), `tags` (array of string, optional), `target_rank` (string, optional), `custom_fields` (array, optional) |
-| `search_tasks_fts` | SQLite FTS5を利用したキーワード検索 | `query` (string, required) |
+| `get_cards` | 指定されたステータス、タグ、親カードのカード一覧を取得 | `status` (string, optional), `tag` (string, optional), `parent_id` (string, optional), `include_subcards` (boolean, optional), `limit` (number, optional) |
+| `create_card` | 新規カード（Markdownファイル）を作成 | `title` (string, required), `description` (string, optional), `status` (string, optional), `parent_id` (string, optional), `tags` (array of string, optional) |
+| `update_card_status` | 指定カードのステータスとRankを更新 | `card_id` (string, required), `new_status` (string, required), `target_rank` (string, optional) |
+| `update_card` | 指定カードの各種フィールド（タイトル、本文、ステータス、タグ、カスタムフィールド、親カード等）を更新 | `card_id` (string, required), `title` (string, optional), `description` (string, optional), `status` (string, optional), `parent_id` (string, optional), `tags` (array of string, optional), `target_rank` (string, optional), `custom_fields` (array, optional) |
+| `search_cards_fts` | SQLite FTS5を利用したキーワード検索 | `query` (string, required) |
 
 ### 4.5. CLI インテグレーション
 
 1. **CLI コマンド:**
    * `localkanban start` : サーバーの起動
-   * `localkanban add "タスクタイトル"` : CLIからの超高速タスク追加
+   * `localkanban add "カードタイトル"` : CLIからの超高速カード追加
 
 ---
 

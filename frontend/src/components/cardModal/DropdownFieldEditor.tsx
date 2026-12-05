@@ -3,7 +3,7 @@ import type React from "react";
 import { useState } from "react";
 import { COLOR_PRESETS } from "../../constants/colors";
 import { useI18n } from "../../i18n/useI18n";
-import type { CustomFieldOption, CustomFieldValue } from "../../types/task";
+import type { CustomFieldOption, CustomFieldValue } from "../../types/card";
 
 interface DropdownFieldEditorProps {
 	field: CustomFieldValue;
@@ -95,7 +95,7 @@ export const DropdownFieldEditor: React.FC<DropdownFieldEditorProps> = ({
 												onOptionValueChange(opt.id, e.target.value)
 											}
 											className="bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-blue-500 rounded px-2 py-0.5 text-xs font-medium text-[var(--text-primary)] flex-1 outline-none truncate"
-											placeholder={t("taskModal.optionNamePlaceholder")}
+											placeholder={t("cardModal.optionNamePlaceholder")}
 										/>
 									</div>
 
@@ -117,7 +117,7 @@ export const DropdownFieldEditor: React.FC<DropdownFieldEditorProps> = ({
 											type="button"
 											onClick={() => onRemoveOption(opt.id)}
 											className="p-1 text-xs text-rose-500 hover:text-rose-600 font-bold ml-1"
-											title={t("taskModal.removeOption")}
+											title={t("cardModal.removeOption")}
 										>
 											×
 										</button>
@@ -136,7 +136,7 @@ export const DropdownFieldEditor: React.FC<DropdownFieldEditorProps> = ({
 							type="text"
 							value={addOptionInput}
 							onChange={(e) => setAddOptionInput(e.target.value)}
-							placeholder={t("taskModal.addOptionPlaceholder")}
+							placeholder={t("cardModal.addOptionPlaceholder")}
 							className="flex-1 px-2.5 py-1 text-xs bg-[var(--bg-surface)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:border-blue-500"
 							onKeyDown={(e) => {
 								if (e.key === "Enter" && !e.nativeEvent.isComposing) {

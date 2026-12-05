@@ -3,11 +3,11 @@ const escapeRegExp = (str: string): string =>
 
 /**
  * Generates a clean title for a duplicated card.
- * - "Task" + "Copy" -> "Task (Copy)"
- * - "Task (Copy)" + "Copy" -> "Task (Copy 2)"
- * - "Task (Copy 2)" + "Copy" -> "Task (Copy 3)"
- * - "タスク" + "コピー" -> "タスク (コピー)"
- * - "タスク (コピー)" + "コピー" -> "タスク (コピー 2)"
+ * - "Card" + "Copy" -> "Card (Copy)"
+ * - "Card (Copy)" + "Copy" -> "Card (Copy 2)"
+ * - "Card (Copy 2)" + "Copy" -> "Card (Copy 3)"
+ * - "カード" + "コピー" -> "カード (コピー)"
+ * - "カード (コピー)" + "コピー" -> "カード (コピー 2)"
  */
 export const buildDuplicateTitle = (
 	originalTitle: string,

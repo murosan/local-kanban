@@ -25,7 +25,7 @@ import type {
 	CustomFieldType,
 	CustomFieldValue,
 	LinkItem,
-} from "../../types/task";
+} from "../../types/card";
 import { normalizeChecklistItems } from "../../utils/checklistField";
 import { moveItemByOffset, reorderItemsById } from "../../utils/reorder";
 import { ChecklistFieldEditor } from "./ChecklistFieldEditor";
@@ -154,7 +154,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 			setCustomFieldLiveAnnouncement("");
 			customFieldAnnounceTimerRef.current = setTimeout(() => {
 				setCustomFieldLiveAnnouncement(
-					t("taskModal.fieldMovedAnnouncement", {
+					t("cardModal.fieldMovedAnnouncement", {
 						name: fieldName,
 						position: newIndex + 1,
 						total,
@@ -267,7 +267,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 			name ||
 			fields.find((cf) => cf.id === id)?.name ||
 			t("common.defaultFieldName");
-		if (!confirm(t("taskModal.removeFieldConfirm", { name: fieldName }))) {
+		if (!confirm(t("cardModal.removeFieldConfirm", { name: fieldName }))) {
 			return;
 		}
 		onChangeFields(
@@ -453,7 +453,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 			<div className="flex items-center justify-between">
 				<div className="flex items-center space-x-2 text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
 					<Sliders className="w-4 h-4 text-blue-500" />
-					<span>{t("taskModal.customFieldsLabel")}</span>
+					<span>{t("cardModal.customFieldsLabel")}</span>
 					<span className="text-[10px] font-mono text-blue-500 bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20 font-bold">
 						{fields.length}
 					</span>
@@ -467,7 +467,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 						className="flex items-center space-x-1.5 px-3 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 rounded-xl shadow-md shadow-blue-600/30 transition-all cursor-pointer border border-blue-400/30"
 					>
 						<Plus className="w-4 h-4" />
-						<span>{t("taskModal.addField")}</span>
+						<span>{t("cardModal.addField")}</span>
 					</button>
 
 					{isAddFieldOpen && (
@@ -482,7 +482,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 											: "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
 									}`}
 								>
-									{t("taskModal.addPreset")}
+									{t("cardModal.addPreset")}
 								</button>
 								<button
 									type="button"
@@ -493,7 +493,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 											: "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
 									}`}
 								>
-									{t("taskModal.addCustom")}
+									{t("cardModal.addCustom")}
 								</button>
 							</div>
 
@@ -515,7 +515,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 										))
 									) : (
 										<p className="text-xs text-[var(--text-muted)] py-3 text-center">
-											{t("taskModal.noPresets")}
+											{t("cardModal.noPresets")}
 										</p>
 									)}
 								</div>
@@ -572,7 +572,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 											<label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
 												{newCustomType === "checklist"
 													? t("configModal.checklistItemsPlaceholder")
-													: t("taskModal.dropdownOptionsLabel")}
+													: t("cardModal.dropdownOptionsLabel")}
 											</label>
 											<input
 												type="text"
@@ -581,7 +581,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 												placeholder={
 													newCustomType === "checklist"
 														? t("configModal.checklistItemsPlaceholder")
-														: t("taskModal.dropdownOptionsPlaceholder")
+														: t("cardModal.dropdownOptionsPlaceholder")
 												}
 												className="w-full px-3 py-2 text-xs bg-[var(--bg-input)] border border-[var(--border-color)] rounded-xl text-[var(--text-primary)] focus:outline-none focus:border-blue-500"
 											/>
@@ -594,7 +594,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 											onClick={() => onSetAddFieldOpen(false)}
 											className="px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-input)] rounded-xl"
 										>
-											{t("taskModal.cancel")}
+											{t("cardModal.cancel")}
 										</button>
 										<button
 											type="button"
@@ -804,7 +804,7 @@ export const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
 				</DndContext>
 			) : (
 				<p className="text-xs text-[var(--text-muted)] text-center py-2 font-medium">
-					{t("taskModal.noCustomFields")}
+					{t("cardModal.noCustomFields")}
 				</p>
 			)}
 		</div>

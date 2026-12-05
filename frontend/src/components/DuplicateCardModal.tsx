@@ -2,7 +2,7 @@ import { ChevronDown, Columns, CopyPlus, X } from "lucide-react";
 import type React from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/useI18n";
-import type { Column, Task } from "../types/task";
+import type { Card, Column } from "../types/card";
 import {
 	getActiveColumns,
 	getDefaultActiveColumnId,
@@ -10,13 +10,13 @@ import {
 } from "../utils/columnSettings";
 import { buildDuplicateTitle } from "../utils/duplicateTitle";
 
-interface DuplicateTaskModalProps {
+interface DuplicateCardModalProps {
 	isOpen: boolean;
-	task: Task | null;
+	card: Card | null;
 	columns: Column[];
 	onClose: () => void;
 	onDuplicate: (
-		task: Task,
+		card: Card,
 		payload: { title: string; column_id: string },
 	) => Promise<boolean>;
 }
@@ -37,32 +37,32 @@ export function resolveDuplicateSelectableColumns(
 }
 
 export function resolveInitialDuplicateColumnId(
-	task: Pick<Task, "column_id" | "parent_id">,
+	card: Pick<Card, "column_id" | "parent_id">,
 	columns: Column[],
 ): string {
-	const isSubtask = Boolean(task.parent_id);
+	const isSubcard = Boolean(card.parent_id);
 	const selectableColumns = resolveDuplicateSelectableColumns(
 		columns,
-		task.column_id,
+		card.column_id,
 	);
-	if (isSubtask) {
-		return task.column_id &&
-			selectableColumns.some((col) => col.id === task.column_id)
-			? task.column_id
+	if (isSubcard) {
+		return card.column_id &&
+			selectableColumns.some((col) => col.id === card.column_id)
+			? card.column_id
 			: "";
 	}
 	if (
-		task.column_id &&
-		selectableColumns.some((col) => col.id === task.column_id)
+		card.column_id &&
+		selectableColumns.some((col) => col.id === card.column_id)
 	) {
-		return task.column_id;
+		return card.column_id;
 	}
 	return getDefaultActiveColumnId(columns);
 }
 
-export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
+export const DuplicateCardModal: React.FC<DuplicateCardModalProps> = ({
 	isOpen,
-	task,
+	card,
 	columns = [],
 	onClose,
 	onDuplicate,
@@ -78,32 +78,32 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
 	const onCloseRef = useRef(onClose);
 	onCloseRef.current = onClose;
 
-	const isSubtask = Boolean(task?.parent_id);
+	const isSubcard = Boolean(card?.parent_id);
 
 	const selectableColumns = useMemo(
-		() => resolveDuplicateSelectableColumns(columns, task?.column_id),
-		[columns, task?.column_id],
+		() => resolveDuplicateSelectableColumns(columns, card?.column_id),
+		[columns, card?.column_id],
 	);
 
 	const [title, setTitle] = useState(() =>
-		task ? buildDuplicateTitle(task.title, t("taskModal.duplicateSuffix")) : "",
+		card ? buildDuplicateTitle(card.title, t("cardModal.duplicateSuffix")) : "",
 	);
 	const [columnId, setColumnId] = useState(() =>
-		task ? resolveInitialDuplicateColumnId(task, columns) : "",
+		card ? resolveInitialDuplicateColumnId(card, columns) : "",
 	);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	useEffect(() => {
-		if (!isOpen || !task) return;
-		setTitle(buildDuplicateTitle(task.title, t("taskModal.duplicateSuffix")));
-		setColumnId(resolveInitialDuplicateColumnId(task, columns));
+		if (!isOpen || !card) return;
+		setTitle(buildDuplicateTitle(card.title, t("cardModal.duplicateSuffix")));
+		setColumnId(resolveInitialDuplicateColumnId(card, columns));
 		setIsSubmitting(false);
 		isSubmittingRef.current = false;
-	}, [isOpen, task, columns, t]);
+	}, [isOpen, card, columns, t]);
 
 	useEffect(() => {
 		const dialog = dialogRef.current;
-		if (!isOpen || !task || !dialog) return;
+		if (!isOpen || !card || !dialog) return;
 
 		if (!dialog.open) {
 			dialog.showModal();
@@ -168,9 +168,9 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
 				dialog.close();
 			}
 		};
-	}, [isOpen, task]);
+	}, [isOpen, card]);
 
-	if (!isOpen || !task) return null;
+	if (!isOpen || !card) return null;
 
 	const handleRequestClose = () => {
 		if (isSubmittingRef.current) return;
@@ -185,10 +185,10 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
 		setIsSubmitting(true);
 		isSubmittingRef.current = true;
 		try {
-			const resolvedColumnId = isSubtask
+			const resolvedColumnId = isSubcard
 				? columnId
 				: columnId || getDefaultActiveColumnId(columns);
-			const ok = await onDuplicate(task, {
+			const ok = await onDuplicate(card, {
 				title: trimmedTitle,
 				column_id: resolvedColumnId,
 			});
@@ -238,7 +238,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
 						htmlFor={titleInputId}
 						className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider"
 					>
-						{t("taskModal.titleLabel")}
+						{t("cardModal.titleLabel")}
 					</label>
 					<input
 						id={titleInputId}
@@ -273,7 +273,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
 								onChange={(e) => setColumnId(e.target.value)}
 								className="w-full pl-9 pr-9 py-2 text-sm bg-[var(--bg-input)] border border-[var(--border-color)] rounded-xl text-[var(--text-primary)] focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all appearance-none cursor-pointer font-medium"
 							>
-								{isSubtask && (
+								{isSubcard && (
 									<option
 										value=""
 										className="bg-[var(--modal-bg)] text-[var(--text-muted)]"
@@ -315,7 +315,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
 						disabled={isSubmitting}
 						className="px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-input)] border border-[var(--border-color)] rounded-xl transition-all active:scale-95 disabled:opacity-50"
 					>
-						{t("taskModal.cancel")}
+						{t("cardModal.cancel")}
 					</button>
 					<button
 						type="submit"
@@ -323,11 +323,11 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
 						className="flex items-center space-x-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-xl transition-all shadow-md shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
 					>
 						{isSubmitting ? (
-							<span>{t("taskModal.duplicating")}</span>
+							<span>{t("cardModal.duplicating")}</span>
 						) : (
 							<>
 								<CopyPlus className="w-3.5 h-3.5" aria-hidden="true" />
-								<span>{t("taskModal.duplicate")}</span>
+								<span>{t("cardModal.duplicate")}</span>
 							</>
 						)}
 					</button>

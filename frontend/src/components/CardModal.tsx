@@ -20,13 +20,13 @@ import {
 import type React from "react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "../i18n/useI18n";
-import { fetchTaskById } from "../services/api";
+import { fetchCardById } from "../services/api";
 import type {
+	Card,
 	Column,
 	CustomFieldDef,
 	CustomFieldValue,
-	Task,
-} from "../types/task";
+} from "../types/card";
 import {
 	getActiveColumns,
 	getDefaultActiveColumnId,
@@ -34,29 +34,29 @@ import {
 } from "../utils/columnSettings";
 import { copyTextToClipboard } from "../utils/copyCommand";
 import { ActionMenu, type ActionMenuGroup } from "./ActionMenu";
+import { CardHierarchySection } from "./cardModal/CardHierarchySection";
+import { CustomFieldsSection } from "./cardModal/CustomFieldsSection";
+import { parseInitialCustomFields } from "./cardModal/utils";
 import { type ChangeOptions, MarkdownEditor } from "./MarkdownEditor";
 import { TagInput } from "./TagInput";
-import { CustomFieldsSection } from "./taskModal/CustomFieldsSection";
-import { TaskHierarchySection } from "./taskModal/TaskHierarchySection";
-import { parseInitialCustomFields } from "./taskModal/utils";
 
-interface TaskModalProps {
+interface CardModalProps {
 	isOpen: boolean;
-	task: Task | null; // Null means create mode
+	card: Card | null; // Null means create mode
 	columns?: Column[];
 	initialColumnId?: string;
 	customFields?: CustomFieldDef[];
 	availableTags?: string[];
-	allTasks?: Task[];
+	allCards?: Card[];
 	onClose: () => void;
 	onSave: (
-		taskData: Partial<Task>,
+		cardData: Partial<Card>,
 		options?: { silent?: boolean },
 	) => Promise<void>;
 	onRefresh?: () => Promise<void> | void;
-	onDuplicate?: (task: Task) => void;
+	onDuplicate?: (card: Card) => void;
 	onDelete?: (id: string) => Promise<void>;
-	onOpenTask?: (task: Task) => void;
+	onOpenCard?: (card: Card) => void;
 }
 
 interface FormState {
@@ -71,9 +71,9 @@ interface FormState {
 
 type SaveStatus = "saved" | "saving" | "unsaved" | "error";
 
-export const TaskModal: React.FC<TaskModalProps> = ({
+export const CardModal: React.FC<CardModalProps> = ({
 	isOpen,
-	task,
+	card,
 	columns = [],
 	initialColumnId = "",
 	customFields = [],
@@ -83,15 +83,15 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 	onRefresh,
 	onDuplicate,
 	onDelete,
-	onOpenTask,
+	onOpenCard,
 }) => {
 	const { t } = useI18n();
 	const modalInstanceId = useId();
 
-	const [title, setTitle] = useState(() => (task ? task.title : ""));
+	const [title, setTitle] = useState(() => (card ? card.title : ""));
 	const [columnId, setColumnId] = useState<string>(() =>
-		task
-			? task.column_id || ""
+		card
+			? card.column_id || ""
 			: initialColumnId || getDefaultActiveColumnId(columns),
 	);
 	const activeColumns = getActiveColumns(columns).sort(
@@ -106,15 +106,15 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 		return activeColumns;
 	})();
 	const [tags, setTags] = useState<string[]>(() =>
-		task?.tags ? [...task.tags] : [],
+		card?.tags ? [...card.tags] : [],
 	);
 	const [content, setContent] = useState(() =>
-		task ? task.content || "" : "",
+		card ? card.content || "" : "",
 	);
 	const [customFieldsState, setCustomFieldsState] = useState<
 		CustomFieldValue[]
 	>(() =>
-		parseInitialCustomFields(task, customFields, t("common.defaultFieldName")),
+		parseInitialCustomFields(card, customFields, t("common.defaultFieldName")),
 	);
 
 	const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
@@ -126,17 +126,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 	const [isAddFieldOpen, setIsAddFieldOpen] = useState(false);
 	const [isIdCopied, setIsIdCopied] = useState(false);
 
-	// Subtasks & Parent State
-	const [subtasks, setSubtasks] = useState<Task[]>([]);
-	const [parentTask, setParentTask] = useState<Task | null>(null);
+	// Subcards & Parent State
+	const [subcards, setSubcards] = useState<Card[]>([]);
+	const [parentCard, setParentCard] = useState<Card | null>(null);
 	const [parentId, setParentId] = useState<string | undefined>(
-		() => task?.parent_id,
+		() => card?.parent_id,
 	);
-	const [subtaskActionTarget, setSubtaskActionTarget] = useState<Task | null>(
+	const [subcardActionTarget, setSubcardActionTarget] = useState<Card | null>(
 		null,
 	);
 	const [isUnlinkParentModalOpen, setIsUnlinkParentModalOpen] = useState(false);
-	const currentParentId = parentId !== undefined ? parentId : task?.parent_id;
+	const currentParentId = parentId !== undefined ? parentId : card?.parent_id;
 
 	const [canUndo, setCanUndo] = useState(false);
 	const [canRedo, setCanRedo] = useState(false);
@@ -151,14 +151,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 	const saveStatusRef = useRef<SaveStatus>("saved");
 	const loadedKeyRef = useRef<string | null>(null);
 	const latestPropsRef = useRef({
-		task,
+		card,
 		initialColumnId,
 		columns,
 		customFields,
 		defaultFieldName: t("common.defaultFieldName"),
 	});
 	latestPropsRef.current = {
-		task,
+		card,
 		initialColumnId,
 		columns,
 		customFields,
@@ -189,41 +189,41 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
 	const reloadHierarchy = useCallback(
 		async (overrideParentId?: string) => {
-			if (!task) {
-				setSubtasks([]);
-				setParentTask(null);
+			if (!card) {
+				setSubcards([]);
+				setParentCard(null);
 				return;
 			}
 
 			const effectiveParentId =
 				overrideParentId !== undefined
 					? overrideParentId
-					: (parentId ?? task.parent_id);
+					: (parentId ?? card.parent_id);
 
 			if (effectiveParentId) {
 				try {
-					const p = await fetchTaskById(effectiveParentId);
-					setParentTask(p);
+					const p = await fetchCardById(effectiveParentId);
+					setParentCard(p);
 				} catch (e) {
-					console.error("Failed to load parent task:", e);
+					console.error("Failed to load parent card:", e);
 				}
 			} else {
-				setParentTask(null);
+				setParentCard(null);
 			}
 
 			try {
-				const fullTask = await fetchTaskById(task.id);
-				setSubtasks(fullTask.subtask_details || []);
+				const fullCard = await fetchCardById(card.id);
+				setSubcards(fullCard.subcard_details || []);
 			} catch (e) {
-				console.error("Failed to load subtasks:", e);
+				console.error("Failed to load subcards:", e);
 			}
 		},
-		[task, parentId],
+		[card, parentId],
 	);
 
 	const executeSave = useCallback(
 		async (formStateToSave?: FormState) => {
-			if (!task) return;
+			if (!card) return;
 			const currentState = formStateToSave || latestStateRef.current;
 			if (!currentState.title.trim()) return;
 
@@ -237,7 +237,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 			try {
 				await onSave(
 					{
-						id: task.id,
+						id: card.id,
 						parent_id: currentParentId,
 						title: currentState.title.trim(),
 						column_id: currentParentId
@@ -257,12 +257,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 				setIsSaving(false);
 			}
 		},
-		[task, currentParentId, columns, onSave],
+		[card, currentParentId, columns, onSave],
 	);
 
 	const triggerAutoSave = useCallback(
 		(newState: FormState, immediate: boolean = false) => {
-			if (!task) return;
+			if (!card) return;
 
 			setSaveStatus("unsaved");
 			if (autoSaveTimerRef.current) {
@@ -278,7 +278,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 				}, 500);
 			}
 		},
-		[task, executeSave],
+		[card, executeSave],
 	);
 
 	const flushPendingSave = useCallback(async () => {
@@ -287,36 +287,36 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 			autoSaveTimerRef.current = null;
 		}
 		if (
-			task &&
+			card &&
 			(saveStatusRef.current === "unsaved" || saveStatusRef.current === "error")
 		) {
 			await executeSave();
 		}
-	}, [task, executeSave]);
+	}, [card, executeSave]);
 
 	const handleCloseWithSave = useCallback(async () => {
 		await flushPendingSave();
 		onClose();
 	}, [flushPendingSave, onClose]);
 
-	const handleNavigateTask = useCallback(
-		async (targetTask: Task) => {
+	const handleNavigateCard = useCallback(
+		async (targetCard: Card) => {
 			await flushPendingSave();
-			onOpenTask?.(targetTask);
+			onOpenCard?.(targetCard);
 		},
-		[flushPendingSave, onOpenTask],
+		[flushPendingSave, onOpenCard],
 	);
 
-	const currentTaskId = task?.id;
+	const currentCardId = card?.id;
 
-	// Reset local form state when modal opens or switches to a different task
+	// Reset local form state when modal opens or switches to a different card
 	useEffect(() => {
 		if (!isOpen) {
 			loadedKeyRef.current = null;
 			return;
 		}
 
-		const nextKey = currentTaskId ?? "__create__";
+		const nextKey = currentCardId ?? "__create__";
 		if (loadedKeyRef.current === nextKey) {
 			return;
 		}
@@ -328,7 +328,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 		}
 
 		const {
-			task: currentTask,
+			card: currentCard,
 			initialColumnId: initColId,
 			columns: currentColumns,
 			customFields: currentPresetFields,
@@ -337,18 +337,18 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
 		setIsMenuOpen(false);
 		setIsAddFieldOpen(false);
-		setSubtaskActionTarget(null);
+		setSubcardActionTarget(null);
 		setIsUnlinkParentModalOpen(false);
 		contentDirtyRef.current = false;
 
-		const initialTitle = currentTask ? currentTask.title : "";
-		const initialCol = currentTask
-			? currentTask.column_id || ""
+		const initialTitle = currentCard ? currentCard.title : "";
+		const initialCol = currentCard
+			? currentCard.column_id || ""
 			: initColId || currentColumns[0]?.id || "";
-		const initialTags = currentTask?.tags ? [...currentTask.tags] : [];
-		const initialContent = currentTask ? currentTask.content || "" : "";
+		const initialTags = currentCard?.tags ? [...currentCard.tags] : [];
+		const initialContent = currentCard ? currentCard.content || "" : "";
 		const initialFields = parseInitialCustomFields(
-			currentTask,
+			currentCard,
 			currentPresetFields,
 			defaultFieldName,
 		);
@@ -359,9 +359,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 		setContent(initialContent);
 		setCustomFieldsState(initialFields);
 		setSaveStatus("saved");
-		setParentId(currentTask?.parent_id);
-		setSubtasks(currentTask?.subtask_details || []);
-		setParentTask(null);
+		setParentId(currentCard?.parent_id);
+		setSubcards(currentCard?.subcard_details || []);
+		setParentCard(null);
 
 		const initial: FormState = {
 			title: initialTitle,
@@ -375,44 +375,44 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 		historyIndexRef.current = 0;
 		setCanUndo(false);
 		setCanRedo(false);
-	}, [isOpen, currentTaskId]);
+	}, [isOpen, currentCardId]);
 
-	// Fetch full task content + parent/subtasks (StrictMode-safe with cancellation)
+	// Fetch full card content + parent/subcards (StrictMode-safe with cancellation)
 	useEffect(() => {
-		if (!isOpen || !currentTaskId) {
+		if (!isOpen || !currentCardId) {
 			return;
 		}
 
 		let cancelled = false;
-		const initialParentId = latestPropsRef.current.task?.parent_id;
+		const initialParentId = latestPropsRef.current.card?.parent_id;
 
 		(async () => {
 			setIsLoadingContent(true);
 			try {
-				const [fullTask, fetchedParent] = await Promise.all([
-					fetchTaskById(currentTaskId),
+				const [fullCard, fetchedParent] = await Promise.all([
+					fetchCardById(currentCardId),
 					initialParentId
-						? fetchTaskById(initialParentId).catch(() => null)
+						? fetchCardById(initialParentId).catch(() => null)
 						: Promise.resolve(null),
 				]);
 
 				if (cancelled) return;
 
-				if (fullTask) {
-					setSubtasks(fullTask.subtask_details || []);
-					if (fullTask.parent_id && fullTask.parent_id !== initialParentId) {
-						setParentId(fullTask.parent_id);
-						fetchTaskById(fullTask.parent_id)
+				if (fullCard) {
+					setSubcards(fullCard.subcard_details || []);
+					if (fullCard.parent_id && fullCard.parent_id !== initialParentId) {
+						setParentId(fullCard.parent_id);
+						fetchCardById(fullCard.parent_id)
 							.then((p) => {
-								if (!cancelled) setParentTask(p);
+								if (!cancelled) setParentCard(p);
 							})
 							.catch(() => {});
 					} else if (fetchedParent) {
-						setParentTask(fetchedParent);
+						setParentCard(fetchedParent);
 					}
 
-					if (fullTask.content !== undefined && !contentDirtyRef.current) {
-						const fetchedContent = fullTask.content || "";
+					if (fullCard.content !== undefined && !contentDirtyRef.current) {
+						const fetchedContent = fullCard.content || "";
 						setContent(fetchedContent);
 						if (historyRef.current.length > 0) {
 							historyRef.current[0].content = fetchedContent;
@@ -425,7 +425,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 				}
 			} catch (err) {
 				if (!cancelled) {
-					console.error("Error fetching full task detail:", err);
+					console.error("Error fetching full card detail:", err);
 				}
 			} finally {
 				if (!cancelled) {
@@ -437,7 +437,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 		return () => {
 			cancelled = true;
 		};
-	}, [isOpen, currentTaskId]);
+	}, [isOpen, currentCardId]);
 
 	useEffect(() => {
 		return () => {
@@ -527,8 +527,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 					setIsUnlinkParentModalOpen(false);
 					return;
 				}
-				if (subtaskActionTarget) {
-					setSubtaskActionTarget(null);
+				if (subcardActionTarget) {
+					setSubcardActionTarget(null);
 					return;
 				}
 				if (isAddFieldOpen) {
@@ -568,7 +568,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 	}, [
 		isOpen,
 		isUnlinkParentModalOpen,
-		subtaskActionTarget,
+		subcardActionTarget,
 		isAddFieldOpen,
 		isMenuOpen,
 		handleCloseWithSave,
@@ -624,9 +624,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 		);
 	};
 
-	const handleCopyTaskId = async () => {
-		if (!task) return;
-		const ok = await copyTextToClipboard(task.id);
+	const handleCopyCardId = async () => {
+		if (!card) return;
+		const ok = await copyTextToClipboard(card.id);
 		if (!ok) return;
 		setIsIdCopied(true);
 		if (copyIdTimerRef.current) {
@@ -639,7 +639,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 		e.preventDefault();
 		if (!title.trim()) return;
 
-		if (task) {
+		if (card) {
 			await executeSave();
 		} else {
 			setIsSaving(true);
@@ -659,14 +659,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 	};
 
 	const handleDuplicate = async () => {
-		if (!task || !onDuplicate || isDuplicating) return;
+		if (!card || !onDuplicate || isDuplicating) return;
 		setIsDuplicating(true);
 		try {
 			await flushPendingSave();
-			const latestTitle = latestStateRef.current.title.trim() || task.title;
+			const latestTitle = latestStateRef.current.title.trim() || card.title;
 			const latestColumnId = latestStateRef.current.columnId;
 			onDuplicate({
-				...task,
+				...card,
 				title: latestTitle,
 				column_id: latestColumnId,
 				parent_id: currentParentId,
@@ -677,11 +677,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 	};
 
 	const handleDelete = async () => {
-		if (!task || !onDelete) return;
-		if (confirm(t("taskModal.deleteConfirm"))) {
+		if (!card || !onDelete) return;
+		if (confirm(t("cardModal.deleteConfirm"))) {
 			setIsSaving(true);
 			try {
-				await onDelete(task.id);
+				await onDelete(card.id);
 				onClose();
 			} finally {
 				setIsSaving(false);
@@ -690,15 +690,15 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 	};
 
 	const actionMenuGroups: ActionMenuGroup[] = [];
-	if (task && onDuplicate) {
+	if (card && onDuplicate) {
 		actionMenuGroups.push({
 			id: "actions",
 			items: [
 				{
 					id: "duplicate",
 					label: isDuplicating
-						? t("taskModal.duplicating")
-						: t("taskModal.duplicate"),
+						? t("cardModal.duplicating")
+						: t("cardModal.duplicate"),
 					icon: <CopyPlus className="w-4 h-4" />,
 					disabled: isSaving || isDuplicating,
 					onSelect: handleDuplicate,
@@ -706,13 +706,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 			],
 		});
 	}
-	if (task && onDelete) {
+	if (card && onDelete) {
 		actionMenuGroups.push({
 			id: "danger",
 			items: [
 				{
 					id: "delete",
-					label: t("taskModal.delete"),
+					label: t("cardModal.delete"),
 					icon: <Trash2 className="w-4 h-4" />,
 					disabled: isSaving || isDuplicating,
 					variant: "danger",
@@ -744,33 +744,33 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 						<div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
 							<FileText className="w-5 h-5 text-blue-500 shrink-0" />
 							<h2 className="text-lg font-bold text-[var(--text-primary)] whitespace-nowrap shrink-0">
-								{task ? t("taskModal.editTitle") : t("taskModal.createTitle")}
+								{card ? t("cardModal.editTitle") : t("cardModal.createTitle")}
 							</h2>
-							{task && (
+							{card && (
 								<button
 									type="button"
-									onClick={handleCopyTaskId}
+									onClick={handleCopyCardId}
 									className="flex items-center space-x-1 min-w-0 max-w-[120px] sm:max-w-[180px] md:max-w-none text-xs font-mono text-[var(--text-muted)] hover:text-blue-400 bg-[var(--bg-input)] hover:bg-[var(--bg-card)] px-2 py-0.5 rounded-lg border border-[var(--border-color)] transition-all cursor-pointer group/id"
-									title={t("taskModal.copyId")}
+									title={t("cardModal.copyId")}
 								>
 									{isIdCopied ? (
 										<>
 											<Check className="w-3 h-3 text-emerald-400 shrink-0" />
 											<span className="text-emerald-400 font-sans font-medium text-[11px] truncate">
-												{t("taskModal.copied")}
+												{t("cardModal.copied")}
 											</span>
 										</>
 									) : (
 										<>
 											<Copy className="w-3 h-3 shrink-0 group-hover/id:scale-110 transition-transform" />
-											<span className="text-[11px] truncate">{task.id}</span>
+											<span className="text-[11px] truncate">{card.id}</span>
 										</>
 									)}
 								</button>
 							)}
 						</div>
 						<div className="flex items-center space-x-2 shrink-0">
-							{task ? (
+							{card ? (
 								<button
 									type="button"
 									onClick={() => executeSave()}
@@ -783,30 +783,30 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 													? "bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20"
 													: "bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
 									}`}
-									title={t("taskModal.manualSaveTooltip")}
+									title={t("cardModal.manualSaveTooltip")}
 								>
 									{saveStatus === "saved" && (
 										<>
 											<Check className="w-3.5 h-3.5 text-emerald-400" />
-											<span>{t("taskModal.saved")}</span>
+											<span>{t("cardModal.saved")}</span>
 										</>
 									)}
 									{saveStatus === "saving" && (
 										<>
 											<Loader2 className="w-3.5 h-3.5 text-blue-400 animate-spin" />
-											<span>{t("taskModal.saving")}</span>
+											<span>{t("cardModal.saving")}</span>
 										</>
 									)}
 									{saveStatus === "unsaved" && (
 										<>
 											<Clock className="w-3.5 h-3.5 text-amber-400" />
-											<span>{t("taskModal.unsaved")}</span>
+											<span>{t("cardModal.unsaved")}</span>
 										</>
 									)}
 									{saveStatus === "error" && (
 										<>
 											<AlertCircle className="w-3.5 h-3.5 text-rose-400" />
-											<span>{t("taskModal.saveError")}</span>
+											<span>{t("cardModal.saveError")}</span>
 										</>
 									)}
 								</button>
@@ -818,14 +818,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 								>
 									<Save className="w-4 h-4" />
 									<span>
-										{isSaving ? t("taskModal.saving") : t("taskModal.save")}
+										{isSaving ? t("cardModal.saving") : t("cardModal.save")}
 									</span>
 								</button>
 							)}
 
-							{task && actionMenuGroups.length > 0 && (
+							{card && actionMenuGroups.length > 0 && (
 								<ActionMenu
-									triggerLabel={t("taskModal.actionsMenu")}
+									triggerLabel={t("cardModal.actionsMenu")}
 									triggerIcon={<MoreVertical className="w-5 h-5" />}
 									groups={actionMenuGroups}
 									onOpenChange={setIsMenuOpen}
@@ -859,7 +859,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 						{/* Title */}
 						<div>
 							<label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5">
-								{t("taskModal.titleLabel")}{" "}
+								{t("cardModal.titleLabel")}{" "}
 								<span className="text-rose-500">*</span>
 							</label>
 							<input
@@ -867,7 +867,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 								required
 								value={title}
 								onChange={(e) => handleTitleChange(e.target.value)}
-								placeholder={t("taskModal.titlePlaceholder")}
+								placeholder={t("cardModal.titlePlaceholder")}
 								className="w-full px-3.5 py-2 text-sm bg-[var(--bg-input)] border border-[var(--border-color)] rounded-xl text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
 							/>
 						</div>
@@ -929,22 +929,22 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 							}}
 						/>
 
-						{/* Unified Hierarchy (Subtasks & Parent) Section */}
-						{task && (
-							<TaskHierarchySection
-								task={task}
+						{/* Unified Hierarchy (Subcards & Parent) Section */}
+						{card && (
+							<CardHierarchySection
+								card={card}
 								columns={activeColumns}
 								currentColumnId={columnId}
 								currentParentId={currentParentId}
-								parentTask={parentTask}
-								subtasks={subtasks}
-								subtaskActionTarget={subtaskActionTarget}
-								onSetSubtaskActionTarget={setSubtaskActionTarget}
+								parentCard={parentCard}
+								subcards={subcards}
+								subcardActionTarget={subcardActionTarget}
+								onSetSubcardActionTarget={setSubcardActionTarget}
 								isUnlinkParentModalOpen={isUnlinkParentModalOpen}
 								onSetIsUnlinkParentModalOpen={setIsUnlinkParentModalOpen}
-								onParentChange={(newParentId, newParentTask, newColumnId) => {
+								onParentChange={(newParentId, newParentCard, newColumnId) => {
 									setParentId(newParentId);
-									setParentTask(newParentTask);
+									setParentCard(newParentCard);
 									if (newColumnId !== undefined) {
 										setColumnId(newColumnId);
 										latestStateRef.current = {
@@ -959,16 +959,16 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 										}
 									}
 								}}
-								onSubtasksChange={setSubtasks}
+								onSubcardsChange={setSubcards}
 								onReloadHierarchy={reloadHierarchy}
-								onSaveSubtasks={async (taskId, subtaskRefs) => {
+								onSaveSubcards={async (cardId, subcardRefs) => {
 									await onSave(
-										{ id: taskId, subtasks: subtaskRefs },
+										{ id: cardId, subcards: subcardRefs },
 										{ silent: true },
 									);
 								}}
 								onRefreshBoard={handleRefreshBoard}
-								onOpenTask={handleNavigateTask}
+								onOpenCard={handleNavigateCard}
 							/>
 						)}
 
@@ -976,13 +976,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 						<div>
 							<label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5 flex items-center gap-1">
 								<Tag className="w-3.5 h-3.5 text-[var(--text-muted)]" />{" "}
-								{t("taskModal.tagsLabel")}
+								{t("cardModal.tagsLabel")}
 							</label>
 							<TagInput
 								tags={tags}
 								onChange={handleTagsChange}
 								availableTags={availableTags}
-								placeholder={t("taskModal.tagsPlaceholder")}
+								placeholder={t("cardModal.tagsPlaceholder")}
 							/>
 						</div>
 
@@ -991,7 +991,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 							<label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5 flex items-center justify-between">
 								<span className="flex items-center gap-1">
 									<AlignLeft className="w-3.5 h-3.5 text-[var(--text-muted)]" />{" "}
-									{t("taskModal.contentLabel")}
+									{t("cardModal.contentLabel")}
 								</span>
 								{isLoadingContent && (
 									<span className="flex items-center gap-1 text-xs text-blue-500 font-normal normal-case">
@@ -1003,7 +1003,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 							<MarkdownEditor
 								value={content}
 								onChange={handleContentChange}
-								placeholder={t("taskModal.contentPlaceholder")}
+								placeholder={t("cardModal.contentPlaceholder")}
 								onUndo={handleUndo}
 								onRedo={handleRedo}
 								canUndo={canUndo}

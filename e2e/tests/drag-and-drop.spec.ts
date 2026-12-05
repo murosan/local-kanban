@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
-	cleanupTasks,
-	createTaskViaApi,
+	cleanupCards,
+	createCardViaApi,
 	getCardByTitle,
 	getColumnByName,
 } from "./helpers";
@@ -20,11 +20,11 @@ async function dragByMouse(
 }
 
 test.describe("ドラッグ＆ドロップによるカード移動と並び替え", () => {
-	const createdTaskIds: string[] = [];
+	const createdCardIds: string[] = [];
 
 	test.afterEach(async ({ page }) => {
-		await cleanupTasks(page, createdTaskIds);
-		createdTaskIds.length = 0;
+		await cleanupCards(page, createdCardIds);
+		createdCardIds.length = 0;
 	});
 
 	test("カードを別カラムへドラッグ＆ドロップで移動でき、リロード後も永続化される", async ({
@@ -33,11 +33,11 @@ test.describe("ドラッグ＆ドロップによるカード移動と並び替�
 		const uid = Date.now();
 		const dragTitle = `DnDカラム移動 ${uid}`;
 
-		const task = await createTaskViaApi(page, {
+		const card = await createCardViaApi(page, {
 			title: dragTitle,
 			column_id: "col-todo",
 		});
-		createdTaskIds.push(task.id);
+		createdCardIds.push(card.id);
 
 		await page.goto("/");
 
@@ -79,15 +79,15 @@ test.describe("ドラッグ＆ドロップによるカード移動と並び替�
 		const firstTitle = `DnD順序A ${uid}`;
 		const secondTitle = `DnD順序B ${uid}`;
 
-		const t1 = await createTaskViaApi(page, {
+		const t1 = await createCardViaApi(page, {
 			title: firstTitle,
 			column_id: "col-review",
 		});
-		const t2 = await createTaskViaApi(page, {
+		const t2 = await createCardViaApi(page, {
 			title: secondTitle,
 			column_id: "col-review",
 		});
-		createdTaskIds.push(t1.id, t2.id);
+		createdCardIds.push(t1.id, t2.id);
 
 		await page.goto("/");
 		const reviewCol = getColumnByName(page, "Review");
